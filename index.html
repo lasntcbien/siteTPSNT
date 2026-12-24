@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+  <title>Cookie bienséance</title>
+  <style>
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    #zone-video {
+      display: none;
+      margin-top: 16px;
+      text-align: center;
+    }
+
+    #appel-18-juin {
+      display: block;
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      border-radius: 10px;
+      background: #000;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <main class="boite-clicker">
+    <button id="btn-salut" class="favorite styled" type="button" disabled>
+      La règle de <i>bienséance</i> (1000 points requis)
+    </button>
+
+    <div class="rangee-boutons">
+      <button class="btn1" id="btn-plus-1" type="button">+1</button>
+      <button class="btn2" id="btn-plus-2" type="button" disabled>+2</button>
+      <button class="btn100" id="btn-plus-100" type="button">+100</button>
+      <button class="btnachat1" id="btn-achat" type="button" disabled>Débloquer +2 (Coût : 100)</button>
+      <button class="btnreset" id="btn-reset" type="button">Réinitialiser le score</button>
+    </div>
+
+    <p class="score">Points : <span id="compteur">0</span></p>
+
+    <div id="zone-video">
+      <video id="appel-18-juin" controls loop playsinline></video>
+    </div>
+  </main>
+
+  <script>
+    const CLE_SAUVEGARDE = "capytale_clicker_sauvegarde_v1";
+    const SEUIL_VIDEO = 1000;
+    const FICHIER_VIDEO_MP4 = "Rick_Astley_Never_Gonna_Give_You_Up.mp4";
+
+    let points = 0;
+    let plus2Debloque = false;
+
+    const affichage = document.getElementById("compteur");
+    const boutonPlus2 = document.getElementById("btn-plus-2");
+    const boutonAchat = document.getElementById("btn-achat");
+    const boutonReset = document.getElementById("btn-reset");
+    const boutonSalut = document.getElementById("btn-salut");
+    const zoneVideo = document.getElementById("zone-video");
+    const videoAppel = document.getElementById("appel-18-juin");
+
+    function sauvegarderEtat() {
+      const donnees = JSON.stringify({ points, plus2Debloque });
+      try {
+        localStorage.setItem(CLE_SAUVEGARDE, donnees);
+      } catch (e) {
+        // Repli si l'iframe de l'émulateur bloque localStorage
+      }
+      try {
+        window.name = CLE_SAUVEGARDE + ":" + donnees;
+      } catch (e) {
+        // Ignore si window.name n'est pas accessible
+      }
+    }
+
+    function chargerEtat() {
+      let brut = null;
+      try {
+        brut = localStorage.getItem(CLE_SAUVEGARDE);
+      } catch (e) {
+        // Repli sur window.name
+      }
+      if (!brut && typeof window.name === "string" && window.name.startsWith(CLE_SAUVEGARDE + ":")) {
+        brut = window.name.slice(CLE_SAUVEGARDE.length + 1);
+      }
+      if (!brut) return;
+
+      try {
+        const etat = JSON.parse(brut);
+        if (typeof etat.points === "number" && Number.isFinite(etat.points) && etat.points >= 0) {
+          points = etat.points;
+        }
+        plus2Debloque = Boolean(etat.plus2Debloque);
+      } catch (e) {
+        // Ignore une sauvegarde corrompue
+      }
+    }
+
+    function mettreAJourAffichage() {
+      const videoDebloquee = points >= SEUIL_VIDEO;
+
+      affichage.textContent = points;
+      boutonPlus2.disabled = !plus2Debloque;
+      boutonAchat.disabled = points < 100 || plus2Debloque;
+      boutonAchat.classList.toggle("achete", plus2Debloque);
+      boutonAchat.textContent = plus2Debloque
+        ? "Amélioration +2 achetée !"
+        : "Débloquer +2 (Coût : 100)";
+
+      boutonSalut.disabled = !videoDebloquee;
+      boutonSalut.innerHTML = videoDebloquee
+        ? "La règle de <i>bienséance</i>"
+        : `La règle de <i>bienséance</i> (${SEUIL_VIDEO} points requis)`;
+
+      if (!videoDebloquee) {
+        zoneVideo.style.display = "none";
+        videoAppel.pause();
+      }
+    }
+
+    function ajouter(valeur) {
+      points += valeur;
+      mettreAJourAffichage();
+      sauvegarderEtat();
+    }
+
+    chargerEtat();
+    mettreAJourAffichage();
+
+    document.getElementById("btn-plus-1").addEventListener("click", () => ajouter(1));
+    boutonPlus2.addEventListener("click", () => ajouter(2));
+    document.getElementById("btn-plus-100").addEventListener("click", () => ajouter(100));
+
+    boutonAchat.addEventListener("click", () => {
+      if (points >= 100 && !plus2Debloque) {
+        points -= 100;
+        plus2Debloque = true;
+        mettreAJourAffichage();
+        sauvegarderEtat();
+      }
+    });
+
+    boutonReset.addEventListener("click", () => {
+      points = 0;
+      plus2Debloque = false;
+      try {
+        localStorage.removeItem(CLE_SAUVEGARDE);
+      } catch (e) {
+        // Ignore si localStorage est bloqué
+      }
+      try {
+        if (typeof window.name === "string" && window.name.startsWith(CLE_SAUVEGARDE + ":")) {
+          window.name = "";
+        }
+      } catch (e) {
+        // Ignore si window.name n'est pas accessible
+      }
+      mettreAJourAffichage();
+    });
+
+    const canvas = document.getElementById("confetti-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const colors = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ec4899"];
+    let confettis = [];
+    let animating = false;
+    let videoUrl = null;
+    let sourceVideoChargee = false;
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+
+    function lancerConfettis(x, y) {
+      for (let i = 0; i < 120; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 4 + Math.random() * 9;
+        confettis.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 4,
+          w: 6 + Math.random() * 6,
+          h: 4 + Math.random() * 6,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rotation: Math.random() * 360,
+          vRot: (Math.random() - 0.5) * 12,
+          life: 1
+        });
+      }
+      if (!animating) {
+        animating = true;
+        requestAnimationFrame(animer);
+      }
+    }
+
+    function animer() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettis = confettis.filter((c) => c.life > 0 && c.y < canvas.height + 20);
+      for (const c of confettis) {
+        c.x += c.vx;
+        c.y += c.vy;
+        c.vy += 0.22;
+        c.vx *= 0.99;
+        c.rotation += c.vRot;
+        c.life -= 0.008;
+        ctx.save();
+        ctx.globalAlpha = Math.max(c.life, 0);
+        ctx.translate(c.x, c.y);
+        ctx.rotate((c.rotation * Math.PI) / 180);
+        ctx.fillStyle = c.color;
+        ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+        ctx.restore();
+      }
+      if (confettis.length > 0) {
+        requestAnimationFrame(animer);
+      } else {
+        animating = false;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    const fichiers = [
+      "part1.txt",
+      "part2.txt",
+      "part3.txt",
+      "part4.txt",
+      "part5.txt",
+      "part6.txt",
+      "part7.txt",
+      "part8.txt"
+    ];
+
+    function testerChargementVideo(src) {
+      return new Promise((resolve, reject) => {
+        const surSucces = () => {
+          nettoyer();
+          resolve();
+        };
+        const surErreur = () => {
+          nettoyer();
+          reject(new Error(`Impossible de charger ${src}`));
+        };
+        const nettoyer = () => {
+          videoAppel.removeEventListener("loadeddata", surSucces);
+          videoAppel.removeEventListener("error", surErreur);
+        };
+
+        videoAppel.addEventListener("loadeddata", surSucces);
+        videoAppel.addEventListener("error", surErreur);
+        videoAppel.src = src;
+        videoAppel.load();
+      });
+    }
+
+    async function chargerVideoDepuisTxt() {
+      if (!videoUrl) {
+        const morceaux = await Promise.all(
+          fichiers.map(async (nom) => {
+            const reponse = await fetch(nom);
+            if (!reponse.ok) throw new Error(`Impossible de lire ${nom}`);
+            return (await reponse.text()).replace(/^data:[^,]+,/, "").replace(/\s+/g, "");
+          })
+        );
+        const texteComplet = morceaux.join("");
+        const binaire = atob(texteComplet);
+        const octets = new Uint8Array(binaire.length);
+        for (let i = 0; i < binaire.length; i++) {
+          octets[i] = binaire.charCodeAt(i);
+        }
+        videoUrl = URL.createObjectURL(new Blob([octets], { type: "video/mp4" }));
+      }
+      await testerChargementVideo(videoUrl);
+    }
+
+    async function chargerVideo() {
+      if (sourceVideoChargee) return;
+      try {
+        await testerChargementVideo(FICHIER_VIDEO_MP4);
+      } catch (e) {
+        await chargerVideoDepuisTxt();
+      }
+      sourceVideoChargee = true;
+    }
+
+    boutonSalut.addEventListener("click", async (e) => {
+      if (points < SEUIL_VIDEO) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      lancerConfettis(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      zoneVideo.style.display = "block";
+      try {
+        await chargerVideo();
+        videoAppel.currentTime = 0;
+        await videoAppel.play();
+      } catch (err) {
+        console.error(err);
+        videoAppel.muted = true;
+        videoAppel.play().catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+body {
+  min-height: 100vh;
+  margin: 0;
+  padding: 20px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-image: url("fond.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  font-family: system-ui, sans-serif;
+}
+
+.boite-clicker {
+  width: 100%;
+  max-width: 560px;
+  padding: 24px;
+  box-sizing: border-box;
+  text-align: center;
+  background-color: rgb(255 255 255 / 0.88);
+  border: 2px solid rgb(0 0 0 / 0.15);
+  border-radius: 16px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.25);
+}
+
+.rangee-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 14px;
+  background-color: #fecaca;
+  border: 2px solid #f87171;
+  border-radius: 12px;
+}
+
+.rangee-boutons button {
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.score {
+  margin: 16px 0 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.styled {
+  border: 0;
+  line-height: 2.5;
+  padding: 0 20px;
+  font-size: 1rem;
+  text-align: center;
+  color: white;
+  text-shadow: 1px 1px 1px black;
+  border-radius: 10px;
+  background-color: tomato;
+  background-image: linear-gradient(
+    to top left,
+    rgb(0 0 0 / 0.2),
+    rgb(0 0 0 / 0.2) 30%,
+    transparent
+  );
+  box-shadow:
+    inset 2px 2px 3px rgb(255 255 255 / 0.6),
+    inset -2px -2px 3px rgb(0 0 0 / 0.6);
+  cursor: pointer;
+}
+
+.styled:hover:not(:disabled) {
+  background-color: red;
+}
+
+.styled:active:not(:disabled) {
+  box-shadow:
+    inset -2px -2px 3px rgb(255 255 255 / 0.6),
+    inset 2px 2px 3px rgb(0 0 0 / 0.6);
+}
+
+.btn1 {
+  color: white;
+  background-color: tomato;
+  text-shadow: 1px 1px 1px black;
+}
+
+.btn2,
+.btnachat1 {
+  color: white;
+  background-color: yellow;
+  text-shadow: 1px 1px 1px black;
+}
+
+.btn100 {
+  color: white;
+  background-color: gold;
+  text-shadow: 1px 1px 1px black;
+}
+
+.btnreset {
+  color: white;
+  background-color: crimson;
+  text-shadow: 1px 1px 1px black;
+}
+
+button:disabled {
+  background-color: #9ca3af;
+  background-image: none;
+  color: #e5e7eb;
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.btnachat1.achete {
+  background-color: yellow;
+  color: white;
+  opacity: 1;
+}
