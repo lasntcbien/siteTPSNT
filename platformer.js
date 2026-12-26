@@ -6,17 +6,17 @@
   const affichagePieces = document.getElementById("jeu-pieces");
   const affichageStatut = document.getElementById("jeu-statut");
   const affichageTimer = document.getElementById("jeu-timer");
-let debutChrono = 0;
-let tempsEcouleMs = 0;
-
-function formaterTemps(ms) {
-  const dixiemes = Math.floor(ms / 100);
-  const minutes = String(Math.floor(dixiemes / 600)).padStart(2, "0");
-  const secondes = String(Math.floor((dixiemes % 600) / 10)).padStart(2, "0");
-  return `${minutes}:${secondes}.${dixiemes % 10}`;
-}
-
   const boutonRejouer = document.getElementById("btn-jeu-rejouer");
+  const champPseudo = document.getElementById("input-pseudo");
+  const listeLeaderboard = document.getElementById("liste-leaderboard");
+
+  const URL_FIREBASE = [
+    "https://lasntcbien-default-rtdb",
+    "europe-west1",
+    "firebasedatabase",
+    "app"
+  ].join(".");
+  const CLE_PSEUDO = "capytale_clicker_pseudo_v1";
 
   const LARGEUR = canvas.width;
   const HAUTEUR = canvas.height;
@@ -32,6 +32,9 @@ function formaterTemps(ms) {
   let pieces = [];
   let ennemis = [];
   let etatPartie = "en_cours"; // "en_cours" | "gagne" | "perdu"
+  let scoreEnvoye = false;
+  let debutChrono = 0;
+  let tempsEcouleMs = 0;
   let boucleActive = false;
   let idAnimation = null;
 
@@ -48,14 +51,40 @@ function formaterTemps(ms) {
 
   const drapeau = { x: 1650, y: 140, w: 12, h: 120 };
 
+  function formaterTemps(ms) {
+    const surMs = Math.max(0, Math.round(ms));
+    const dixiemes = Math.floor(surMs / 100);
+    const minutes = String(Math.floor(dixiemes / 600)).padStart(2, "0");
+    const secondes = String(Math.floor((dixiemes % 600) / 10)).padStart(2, "0");
+    return `${minutes}:${secondes}.${dixiemes % 10}`;
+  }
+
+  function afficherTimer(ms) {
+    if (affichageTimer) affichageTimer.textContent = formaterTemps(ms);
+  }
+
+  function mettreAJourHud() {
+    if (affichagePieces) {
+      const nbPrises = pieces.filter((p) => p.prise).length;
+      affichagePieces.textContent = `${nbPrises} / ${pieces.length}`;
+    }
+    if (!affichageStatut) return;
+    if (etatPartie === "gagne") {
+      affichageStatut.textContent = `Arrivée en ${formaterTemps(tempsEcouleMs)} ! (+250 pts)`;
+    } else if (etatPartie === "perdu") {
+      affichageStatut.textContent = "Raté ! Clique sur Rejouer";
+    } else {
+      affichageStatut.textContent = "Atteins le drapeau à droite";
+    }
+  }
+
   function reinitialiserNiveau() {
     joueur = { x: 40, y: 200, w: 26, h: 32, vx: 0, vy: 0, auSol: false };
     cameraX = 0;
     etatPartie = "en_cours";
+    scoreEnvoye = false;
     debutChrono = performance.now();
-tempsEcouleMs = 0;
-if (affichageTimer) affichageTimer.textContent = formaterTemps(0);
-
+    tempsEcouleMs = 0;
     pieces = [
       { x: 270, y: 160, prise: false },
       { x: 305, y: 160, prise: false },
@@ -70,19 +99,8 @@ if (affichageTimer) affichageTimer.textContent = formaterTemps(0);
       { x: 470, y: 236, w: 26, h: 24, vx: 1.5, minX: 445, maxX: 710, actif: true },
       { x: 1060, y: 236, w: 26, h: 24, vx: 1.8, minX: 1025, maxX: 1310, actif: true }
     ];
+    afficherTimer(0);
     mettreAJourHud();
-  }
-
-  function mettreAJourHud() {
-    const nbPrises = pieces.filter((p) => p.prise).length;
-    affichagePieces.textContent = `${nbPrises} / ${pieces.length}`;
-    if (etatPartie === "gagne") {
-      affichageStatut.textContent = "Arrivée atteinte ! +250 points bonus";
-    } else if (etatPartie === "perdu") {
-      affichageStatut.textContent = "Raté ! Clique sur Rejouer";
-    } else {
-      affichageStatut.textContent = "Atteins le drapeau à droite";
-    }
   }
 
   function chevauche(a, b) {
@@ -94,11 +112,26 @@ if (affichageTimer) affichageTimer.textContent = formaterTemps(0);
     );
   }
 
+  function terminerPartie(resultat) {
+    if (etatPartie !== "en_cours") return;
+    tempsEcouleMs = performance.now() - debutChrono;
+    afficherTimer(tempsEcouleMs);
+    etatPartie = resultat;
+    mettreAJourHud();
+
+    if (resultat === "gagne" && !scoreEnvoye) {
+      scoreEnvoye = true;
+      if (typeof window.ajouter === "function") {
+        window.ajouter(250);
+      }
+      envoyerScore(tempsEcouleMs);
+    }
+  }
   function mettreAJour() {
     if (etatPartie !== "en_cours") return;
-        tempsEcouleMs = performance.now() - debutChrono;
-    if (affichageTimer) affichageTimer.textContent = formaterTemps(tempsEcouleMs);
 
+    tempsEcouleMs = performance.now() - debutChrono;
+    afficherTimer(tempsEcouleMs);
 
     joueur.vx = 0;
     if (touches.gauche) joueur.vx -= VITESSE;
@@ -108,7 +141,6 @@ if (affichageTimer) affichageTimer.textContent = formaterTemps(0);
       joueur.auSol = false;
     }
 
-    // Déplacement horizontal et collisions
     joueur.x += joueur.vx;
     if (joueur.x < 0) joueur.x = 0;
     if (joueur.x + joueur.w > LARGEUR_MONDE) joueur.x = LARGEUR_MONDE - joueur.w;
@@ -120,7 +152,6 @@ if (affichageTimer) affichageTimer.textContent = formaterTemps(0);
       }
     }
 
-    // Gravité, déplacement vertical et collisions
     joueur.vy += GRAVITE;
     joueur.y += joueur.vy;
     joueur.auSol = false;
@@ -139,73 +170,56 @@ if (affichageTimer) affichageTimer.textContent = formaterTemps(0);
     }
 
     if (joueur.y > HAUTEUR + 40) {
-      etatPartie = "perdu";
-      mettreAJourHud();
+      terminerPartie("perdu");
       return;
     }
 
-    // Jetons dorés
     for (const piece of pieces) {
       if (piece.prise) continue;
-      const boite = { x: piece.x - 9, y: piece.y - 9, w: 18, h: 18 };
-      if (chevauche(joueur, boite)) {
+      if (chevauche(joueur, { x: piece.x - 9, y: piece.y - 9, w: 18, h: 18 })) {
         piece.prise = true;
         mettreAJourHud();
       }
     }
 
-    // Patrouilleurs (rebondir dessus les neutralise)
     for (const e of ennemis) {
       if (!e.actif) continue;
       e.x += e.vx;
       if (e.x < e.minX || e.x + e.w > e.maxX) e.vx *= -1;
-
       if (chevauche(joueur, e)) {
         if (joueur.vy > 0 && joueur.y + joueur.h - joueur.vy <= e.y + 8) {
           e.actif = false;
           joueur.vy = -8.5;
         } else {
-          etatPartie = "perdu";
-          mettreAJourHud();
+          terminerPartie("perdu");
           return;
         }
       }
     }
 
-    // Drapeau d'arrivée
     if (chevauche(joueur, drapeau)) {
-      etatPartie = "gagne";
-      mettreAJourHud();
-      if (typeof window.ajouter === "function") {
-        window.ajouter(250);
-      }
+      terminerPartie("gagne");
+      return;
     }
 
-    cameraX = Math.max(
-      0,
-      Math.min(LARGEUR_MONDE - LARGEUR, joueur.x - LARGEUR * 0.35)
-    );
+    cameraX = Math.max(0, Math.min(LARGEUR_MONDE - LARGEUR, joueur.x - LARGEUR * 0.35));
   }
 
   function dessiner() {
     ctx.clearRect(0, 0, LARGEUR, HAUTEUR);
-
-    // Ciel et collines originales
     ctx.fillStyle = "#bae6fd";
     ctx.fillRect(0, 0, LARGEUR, HAUTEUR);
 
     ctx.fillStyle = "#86efac";
     for (let i = 0; i < 6; i++) {
-      const cx = i * 340 - cameraX * 0.4;
       ctx.beginPath();
-      ctx.arc(cx, HAUTEUR, 120, Math.PI, 0);
+      ctx.arc(i * 340 - cameraX * 0.4, HAUTEUR, 120, Math.PI, 0);
       ctx.fill();
     }
 
     ctx.save();
     ctx.translate(-cameraX, 0);
 
-    // Plateformes
     for (const p of plateformes) {
       ctx.fillStyle = "#78350f";
       ctx.fillRect(p.x, p.y, p.w, p.h);
@@ -213,7 +227,6 @@ if (affichageTimer) affichageTimer.textContent = formaterTemps(0);
       ctx.fillRect(p.x, p.y, p.w, 8);
     }
 
-    // Jetons
     for (const piece of pieces) {
       if (piece.prise) continue;
       ctx.fillStyle = "#facc15";
@@ -225,7 +238,6 @@ if (affichageTimer) affichageTimer.textContent = formaterTemps(0);
       ctx.stroke();
     }
 
-    // Patrouilleurs
     for (const e of ennemis) {
       if (!e.actif) continue;
       ctx.fillStyle = "#7c3aed";
@@ -235,7 +247,6 @@ if (affichageTimer) affichageTimer.textContent = formaterTemps(0);
       ctx.fillRect(e.x + 16, e.y + 6, 5, 5);
     }
 
-    // Drapeau d'arrivée
     ctx.fillStyle = "#334155";
     ctx.fillRect(drapeau.x, drapeau.y, 6, drapeau.h);
     ctx.fillStyle = "#0ea5e9";
@@ -246,7 +257,6 @@ if (affichageTimer) affichageTimer.textContent = formaterTemps(0);
     ctx.closePath();
     ctx.fill();
 
-    // Personnage joueur original (cube-robot bleu sarcelle)
     ctx.fillStyle = "#0f766e";
     ctx.fillRect(joueur.x, joueur.y, joueur.w, joueur.h);
     ctx.fillStyle = "#f8fafc";
@@ -263,8 +273,70 @@ if (affichageTimer) affichageTimer.textContent = formaterTemps(0);
     idAnimation = requestAnimationFrame(boucle);
   }
 
+  function afficherMessageClassement(texte) {
+    if (!listeLeaderboard) return;
+    listeLeaderboard.textContent = "";
+    const li = document.createElement("li");
+    li.textContent = texte;
+    listeLeaderboard.appendChild(li);
+  }
+
+  async function chargerLeaderboard() {
+    if (!listeLeaderboard) return;
+    try {
+      const rep = await fetch(`${URL_FIREBASE}/leaderboard.json`, { cache: "no-store" });
+      if (!rep.ok) throw new Error(`HTTP ${rep.status}`);
+      const donnees = await rep.json();
+      const scores = donnees
+        ? Object.values(donnees).filter((s) => s && typeof s.tempsMs === "number")
+        : [];
+      scores.sort((a, b) => a.tempsMs - b.tempsMs);
+      const top10 = scores.slice(0, 10);
+      listeLeaderboard.textContent = "";
+      if (top10.length === 0) {
+        afficherMessageClassement("Aucun temps enregistré pour le moment.");
+        return;
+      }
+      for (const s of top10) {
+        const li = document.createElement("li");
+        li.textContent = `${String(s.pseudo || "Anonyme")} — ${formaterTemps(s.tempsMs)}`;
+        listeLeaderboard.appendChild(li);
+      }
+    } catch (e) {
+      afficherMessageClassement(`Classement indisponible (${e.message})`);
+    }
+  }
+
+  async function envoyerScore(ms) {
+    const pseudo = ((champPseudo && champPseudo.value.trim()) || "Anonyme").slice(0, 16);
+    const tempsMs = Math.max(1000, Math.round(ms));
+    try {
+      const rep = await fetch(`${URL_FIREBASE}/leaderboard.json`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pseudo, tempsMs })
+      });
+      if (!rep.ok) throw new Error(`HTTP ${rep.status}`);
+      await chargerLeaderboard();
+    } catch (e) {
+      afficherMessageClassement(`Erreur d'envoi (${e.message})`);
+    }
+  }
+
+  if (champPseudo) {
+    try {
+      champPseudo.value = localStorage.getItem(CLE_PSEUDO) || "";
+    } catch (e) {}
+    champPseudo.addEventListener("input", () => {
+      try {
+        localStorage.setItem(CLE_PSEUDO, champPseudo.value.trim());
+      } catch (e) {}
+    });
+  }
+
   function definirTouche(e, actif) {
     if (!boucleActive) return;
+    if (document.activeElement === champPseudo) return;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(e.code)) {
       e.preventDefault();
     }
@@ -280,20 +352,15 @@ if (affichageTimer) affichageTimer.textContent = formaterTemps(0);
 
   document.querySelectorAll("[data-ctrl]").forEach((btn) => {
     const action = btn.dataset.ctrl;
-    btn.addEventListener("pointerdown", () => {
-      touches[action] = true;
-    });
-    btn.addEventListener("pointerup", () => {
-      touches[action] = false;
-    });
-    btn.addEventListener("pointerleave", () => {
-      touches[action] = false;
-    });
+    btn.addEventListener("pointerdown", () => { touches[action] = true; });
+    btn.addEventListener("pointerup", () => { touches[action] = false; });
+    btn.addEventListener("pointerleave", () => { touches[action] = false; });
   });
 
-  boutonRejouer.addEventListener("click", reinitialiserNiveau);
+  if (boutonRejouer) boutonRejouer.addEventListener("click", reinitialiserNiveau);
 
   window.demarrerPlateforme = () => {
+    chargerLeaderboard();
     if (!boucleActive) {
       reinitialiserNiveau();
       boucleActive = true;
@@ -308,70 +375,6 @@ if (affichageTimer) affichageTimer.textContent = formaterTemps(0);
     touches.saut = false;
     if (idAnimation !== null) cancelAnimationFrame(idAnimation);
   };
-const URL_FIREBASE = [
-  "https://lasntcbien-default-rtdb",
-  "europe-west1",
-  "firebasedatabase",
-  "app"
-].join(".");
 
-const CLE_PSEUDO = "capytale_clicker_pseudo_v1";
-const champPseudo = document.getElementById("input-pseudo");
-const listeLeaderboard = document.getElementById("liste-leaderboard");
-
-try {
-  champPseudo.value = localStorage.getItem(CLE_PSEUDO) || "";
-} catch (e) {}
-
-champPseudo.addEventListener("input", () => {
-  try {
-    localStorage.setItem(CLE_PSEUDO, champPseudo.value.trim());
-  } catch (e) {}
-});
-
-async function chargerLeaderboard() {
-  if (!listeLeaderboard) return;
-  try {
-    const rep = await fetch(`${URL_FIREBASE}/leaderboard.json`);
-    if (!rep.ok) throw new Error("Lecture impossible");
-    const donnees = await rep.json();
-    const scores = donnees ? Object.values(donnees) : [];
-    scores.sort((a, b) => a.tempsMs - b.tempsMs);
-    const top10 = scores.slice(0, 10);
-    listeLeaderboard.textContent = "";
-    if (top10.length === 0) {
-      const li = document.createElement("li");
-      li.textContent = "Aucun temps enregistré pour le moment.";
-      listeLeaderboard.appendChild(li);
-      return;
-    }
-    for (const s of top10) {
-      const li = document.createElement("li");
-      li.textContent = `${s.pseudo} — ${formaterTemps(s.tempsMs)}`;
-      listeLeaderboard.appendChild(li);
-    }
-  } catch (e) {
-    listeLeaderboard.textContent = "";
-    const li = document.createElement("li");
-    li.textContent = "Classement indisponible hors ligne.";
-    listeLeaderboard.appendChild(li);
-  }
-}
-
-async function envoyerScore(ms) {
-  const pseudo = (champPseudo.value.trim() || "Anonyme").slice(0, 16);
-  try {
-    await fetch(`${URL_FIREBASE}/leaderboard.json`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pseudo, tempsMs: Math.round(ms) })
-    });
-    await chargerLeaderboard();
-  } catch (e) {}
-}
-
-window.enregistrerScorePlateforme = envoyerScore;
-chargerLeaderboard();
-
-
+  chargerLeaderboard();
 })();
