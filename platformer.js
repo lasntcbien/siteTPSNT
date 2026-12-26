@@ -532,7 +532,9 @@
 
   function definirTouche(e, actif) {
     if (!boucleActive) return;
-    if (document.activeElement === champPseudo) return;
+        const tagActif = document.activeElement && document.activeElement.tagName;
+    if (tagActif === "INPUT" || tagActif === "SELECT") return;
+
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(e.code)) {
       e.preventDefault();
     }

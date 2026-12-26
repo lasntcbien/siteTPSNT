@@ -225,3 +225,99 @@ button:disabled {
   margin: 0;
   padding-left: 20px;
 }
+.barre-compte {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.btncompte {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background-color: #2563eb;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btninscrire {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background-color: #16a34a;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.modale-fond {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: rgb(15 23 42 / 0.65);
+}
+
+.modale-fond[hidden] {
+  display: none;
+}
+
+.modale-boite {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  padding: 20px;
+  border-radius: 14px;
+  background-color: #ffffff;
+  text-align: left;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.35);
+}
+
+.modale-fermer {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  border: 0;
+  background: transparent;
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+
+.modale-note {
+  margin: 4px 0 12px;
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.modale-boite label {
+  display: block;
+  margin: 8px 0 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.modale-boite input {
+  width: 100%;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+}
+
+.modale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.modale-message {
+  min-height: 1.2em;
+  margin: 10px 0 0;
+  font-size: 0.85rem;
+  color: #1e293b;
+}

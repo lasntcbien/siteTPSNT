@@ -19,6 +19,9 @@
 <body>
   <canvas id="confetti-canvas"></canvas>
   <main class="boite-clicker">
+        <div class="barre-compte">
+      <button id="btn-ouvrir-connexion" class="btncompte" type="button">Connexion</button>
+    </div>
     <button id="btn-salut" class="favorite styled" type="button" disabled>
       La règle de <i>bienséance</i> (1000 points requis)
     </button>
@@ -61,6 +64,25 @@
         <ol id="liste-leaderboard">
           <li>Chargement...</li>
         </ol>
+      </div>
+    </div>
+        <div id="modale-connexion" class="modale-fond" hidden>
+      <div class="modale-boite" role="dialog" aria-modal="true" aria-labelledby="titre-modale">
+        <button id="btn-fermer-modale" class="modale-fermer" type="button" aria-label="Fermer">×</button>
+        <h3 id="titre-modale">Compte joueur</h3>
+        <p class="modale-note">N'utilise pas un vrai mot de passe personnel.</p>
+        <form id="form-connexion">
+          <label for="auth-nom">Nom</label>
+          <input id="auth-nom" type="text" maxlength="16" autocomplete="username" required>
+          <label for="auth-mdp">Mot de passe</label>
+          <input id="auth-mdp" type="password" autocomplete="current-password" required>
+          <div class="modale-actions">
+            <button type="submit" class="btncompte">Se connecter</button>
+            <button id="btn-inscrire" type="button" class="btninscrire">Créer un compte</button>
+            <button id="btn-deconnecter" type="button" class="btnreset" hidden>Se déconnecter</button>
+          </div>
+          <p id="auth-message" class="modale-message"></p>
+        </form>
       </div>
     </div>
   </main>
@@ -297,6 +319,11 @@
     const scriptJeu = document.createElement("script");
     scriptJeu.src = `platformer.js?v=${Date.now()}`;
     document.body.appendChild(scriptJeu);
+  </script>
+  <script>
+    const scriptAuth = document.createElement("script");
+    scriptAuth.src = `auth.js?v=${Date.now()}`;
+    document.body.appendChild(scriptAuth);
   </script>
 </body>
 </html>
