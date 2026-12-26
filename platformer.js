@@ -87,6 +87,8 @@
   }
 
   function reinitialiserNiveau() {
+    sonChute.pause();
+    sonChute.currentTime = 0;
     joueur = { x: 40, y: 200, w: 26, h: 32, vx: 0, vy: 0, auSol: false };
     cameraX = 0;
     etatPartie = "en_cours";
