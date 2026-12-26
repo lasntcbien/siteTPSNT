@@ -6,55 +6,17 @@
   <link rel="stylesheet" href="style.css">
   <title>Cookie bienséance</title>
   <style>
-    #confetti-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-    }
-
-    #zone-video {
-      display: none;
-      margin-top: 16px;
-      text-align: center;
-    }
-    
-
-    #appel-18-juin {
-      display: block;
-      width: 100%;
-      max-width: 480px;
-      margin: 0 auto;
-      border-radius: 10px;
-      background: #000;
-    }
+    #confetti-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #zone-video { display: none; margin-top: 16px; text-align: center; }
+    #appel-18-juin { display: block; width: 100%; max-width: 480px; margin: 0 auto; border-radius: 10px; background: #000; }
   </style>
 </head>
-<script src="platformer.js"></script>
 <body>
   <canvas id="confetti-canvas"></canvas>
-
   <main class="boite-clicker">
     <button id="btn-salut" class="favorite styled" type="button" disabled>
       La règle de <i>bienséance</i> (1000 points requis)
     </button>
-
-    <div id="zone-jeu">
-  <div class="jeu-hud">
-    <span>Jetons : <strong id="jeu-pieces">0 / 8</strong></span>
-    <span id="jeu-statut">Atteins le drapeau à droite</span>
-    <button id="btn-jeu-rejouer" type="button">Rejouer</button>
-  </div>
-  <canvas id="jeu-canvas" width="510" height="300"></canvas>
-  <div class="controles-tactiles">
-    <button type="button" data-ctrl="gauche">Gauche</button>
-    <button type="button" data-ctrl="droite">Droite</button>
-    <button type="button" data-ctrl="saut">Sauter</button>
-  </div>
-</div>
-
-
     <div class="rangee-boutons">
       <button class="btn1" id="btn-plus-1" type="button">+1</button>
       <button class="btn2" id="btn-plus-2" type="button" disabled>+2</button>
@@ -63,118 +25,84 @@
       <button class="btnreset" id="btn-reset" type="button">Réinitialiser le score</button>
       <button class="btnjeu" id="btn-jeu" type="button" disabled>Mini-jeu (2500 points requis)</button>
     </div>
-
     <p class="score">Points : <span id="compteur">0</span></p>
-
     <div id="zone-video">
       <video id="appel-18-juin" controls loop playsinline></video>
     </div>
+    <div id="zone-jeu">
+      <div class="jeu-hud">
+        <span>Jetons : <strong id="jeu-pieces">0 / 8</strong></span>
+        <span id="jeu-statut">Atteins le drapeau à droite</span>
+        <button id="btn-jeu-rejouer" type="button">Rejouer</button>
+      </div>
+      <canvas id="jeu-canvas" width="510" height="300"></canvas>
+      <div class="controles-tactiles">
+        <button type="button" data-ctrl="gauche">Gauche</button>
+        <button type="button" data-ctrl="droite">Droite</button>
+        <button type="button" data-ctrl="saut">Sauter</button>
+      </div>
+    </div>
   </main>
-
   <script>
-    const SEUIL_JEU = 2500;
-const boutonJeu = document.getElementById("btn-jeu");
-const zoneJeu = document.getElementById("zone-jeu");
-window.ajouter = ajouter;
-
-// À ajouter à l'intérieur de mettreAJourAffichage() :
-const jeuDebloque = points >= SEUIL_JEU;
-boutonJeu.disabled = !jeuDebloque;
-boutonJeu.textContent = jeuDebloque
-  ? "Jouer au mini-jeu"
-  : `Mini-jeu (${SEUIL_JEU} points requis)`;
-
-if (!jeuDebloque) {
-  zoneJeu.style.display = "none";
-  if (typeof window.arreterPlateforme === "function") {
-    window.arreterPlateforme();
-  }
-}
-
-// Gestion du clic sur le bouton :
-boutonJeu.addEventListener("click", () => {
-  if (points < SEUIL_JEU) return;
-  const ouvert = zoneJeu.style.display === "block";
-  if (ouvert) {
-    zoneJeu.style.display = "none";
-    window.arreterPlateforme?.();
-  } else {
-    zoneJeu.style.display = "block";
-    window.demarrerPlateforme?.();
-  }
-});
-
     const CLE_SAUVEGARDE = "capytale_clicker_sauvegarde_v1";
     const SEUIL_VIDEO = 1000;
+    const SEUIL_JEU = 2500;
     const FICHIER_VIDEO_MP4 = "Rick_Astley_Never_Gonna_Give_You_Up.mp4";
-
     let points = 0;
     let plus2Debloque = false;
-
     const affichage = document.getElementById("compteur");
     const boutonPlus2 = document.getElementById("btn-plus-2");
     const boutonAchat = document.getElementById("btn-achat");
     const boutonReset = document.getElementById("btn-reset");
     const boutonSalut = document.getElementById("btn-salut");
+    const boutonJeu = document.getElementById("btn-jeu");
     const zoneVideo = document.getElementById("zone-video");
     const videoAppel = document.getElementById("appel-18-juin");
+    const zoneJeu = document.getElementById("zone-jeu");
 
     function sauvegarderEtat() {
       const donnees = JSON.stringify({ points, plus2Debloque });
-      try {
-        localStorage.setItem(CLE_SAUVEGARDE, donnees);
-      } catch (e) {
-        // Repli si l'iframe de l'émulateur bloque localStorage
-      }
-      try {
-        window.name = CLE_SAUVEGARDE + ":" + donnees;
-      } catch (e) {
-        // Ignore si window.name n'est pas accessible
-      }
+      try { localStorage.setItem(CLE_SAUVEGARDE, donnees); } catch (e) {}
+      try { window.name = CLE_SAUVEGARDE + ":" + donnees; } catch (e) {}
     }
 
     function chargerEtat() {
       let brut = null;
-      try {
-        brut = localStorage.getItem(CLE_SAUVEGARDE);
-      } catch (e) {
-        // Repli sur window.name
-      }
+      try { brut = localStorage.getItem(CLE_SAUVEGARDE); } catch (e) {}
       if (!brut && typeof window.name === "string" && window.name.startsWith(CLE_SAUVEGARDE + ":")) {
         brut = window.name.slice(CLE_SAUVEGARDE.length + 1);
       }
       if (!brut) return;
-
       try {
         const etat = JSON.parse(brut);
         if (typeof etat.points === "number" && Number.isFinite(etat.points) && etat.points >= 0) {
           points = etat.points;
         }
         plus2Debloque = Boolean(etat.plus2Debloque);
-      } catch (e) {
-        // Ignore une sauvegarde corrompue
-      }
+      } catch (e) {}
     }
 
     function mettreAJourAffichage() {
       const videoDebloquee = points >= SEUIL_VIDEO;
-
+      const jeuDebloque = points >= SEUIL_JEU;
       affichage.textContent = points;
       boutonPlus2.disabled = !plus2Debloque;
       boutonAchat.disabled = points < 100 || plus2Debloque;
       boutonAchat.classList.toggle("achete", plus2Debloque);
-      boutonAchat.textContent = plus2Debloque
-        ? "Amélioration +2 achetée !"
-        : "Débloquer +2 (Coût : 100)";
-
+      boutonAchat.textContent = plus2Debloque ? "Amélioration +2 achetée !" : "Débloquer +2 (Coût : 100)";
       boutonSalut.disabled = !videoDebloquee;
       boutonSalut.innerHTML = videoDebloquee
         ? "La règle de <i>bienséance</i>"
         : `La règle de <i>bienséance</i> (${SEUIL_VIDEO} points requis)`;
-
       if (!videoDebloquee) {
         zoneVideo.style.display = "none";
         videoAppel.pause();
+      }
+      boutonJeu.disabled = !jeuDebloque;
+      boutonJeu.textContent = jeuDebloque ? "Jouer au mini-jeu" : `Mini-jeu (${SEUIL_JEU} points requis)`;
+      if (!jeuDebloque) {
+        zoneJeu.style.display = "none";
+        if (typeof window.arreterPlateforme === "function") window.arreterPlateforme();
       }
     }
 
@@ -184,13 +112,13 @@ boutonJeu.addEventListener("click", () => {
       sauvegarderEtat();
     }
 
+    window.ajouter = ajouter;
     chargerEtat();
     mettreAJourAffichage();
 
     document.getElementById("btn-plus-1").addEventListener("click", () => ajouter(1));
     boutonPlus2.addEventListener("click", () => ajouter(2));
     document.getElementById("btn-plus-100").addEventListener("click", () => ajouter(100));
-
     boutonAchat.addEventListener("click", () => {
       if (points >= 100 && !plus2Debloque) {
         points -= 100;
@@ -199,28 +127,30 @@ boutonJeu.addEventListener("click", () => {
         sauvegarderEtat();
       }
     });
-
     boutonReset.addEventListener("click", () => {
       points = 0;
       plus2Debloque = false;
-      try {
-        localStorage.removeItem(CLE_SAUVEGARDE);
-      } catch (e) {
-        // Ignore si localStorage est bloqué
-      }
+      try { localStorage.removeItem(CLE_SAUVEGARDE); } catch (e) {}
       try {
         if (typeof window.name === "string" && window.name.startsWith(CLE_SAUVEGARDE + ":")) {
           window.name = "";
         }
-      } catch (e) {
-        // Ignore si window.name n'est pas accessible
-      }
+      } catch (e) {}
       mettreAJourAffichage();
     });
-
+    boutonJeu.addEventListener("click", () => {
+      if (points < SEUIL_JEU) return;
+      const ouvert = zoneJeu.style.display === "block";
+      if (ouvert) {
+        zoneJeu.style.display = "none";
+        if (typeof window.arreterPlateforme === "function") window.arreterPlateforme();
+      } else {
+        zoneJeu.style.display = "block";
+        if (typeof window.demarrerPlateforme === "function") window.demarrerPlateforme();
+      }
+    });
     const canvas = document.getElementById("confetti-canvas");
     const ctx = canvas.getContext("2d");
-
     const colors = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ec4899"];
     let confettis = [];
     let animating = false;
@@ -231,7 +161,6 @@ boutonJeu.addEventListener("click", () => {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
     }
-
     window.addEventListener("resize", resize);
     resize();
 
@@ -240,8 +169,7 @@ boutonJeu.addEventListener("click", () => {
         const angle = Math.random() * Math.PI * 2;
         const speed = 4 + Math.random() * 9;
         confettis.push({
-          x,
-          y,
+          x, y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed - 4,
           w: 6 + Math.random() * 6,
@@ -284,32 +212,16 @@ boutonJeu.addEventListener("click", () => {
       }
     }
 
-    const fichiers = [
-      "part1.txt",
-      "part2.txt",
-      "part3.txt",
-      "part4.txt",
-      "part5.txt",
-      "part6.txt",
-      "part7.txt",
-      "part8.txt"
-    ];
+    const fichiers = ["part1.txt", "part2.txt", "part3.txt", "part4.txt", "part5.txt", "part6.txt", "part7.txt", "part8.txt"];
 
     function testerChargementVideo(src) {
       return new Promise((resolve, reject) => {
-        const surSucces = () => {
-          nettoyer();
-          resolve();
-        };
-        const surErreur = () => {
-          nettoyer();
-          reject(new Error(`Impossible de charger ${src}`));
-        };
         const nettoyer = () => {
           videoAppel.removeEventListener("loadeddata", surSucces);
           videoAppel.removeEventListener("error", surErreur);
         };
-
+        const surSucces = () => { nettoyer(); resolve(); };
+        const surErreur = () => { nettoyer(); reject(new Error(`Impossible de charger ${src}`)); };
         videoAppel.addEventListener("loadeddata", surSucces);
         videoAppel.addEventListener("error", surErreur);
         videoAppel.src = src;
@@ -326,12 +238,9 @@ boutonJeu.addEventListener("click", () => {
             return (await reponse.text()).replace(/^data:[^,]+,/, "").replace(/\s+/g, "");
           })
         );
-        const texteComplet = morceaux.join("");
-        const binaire = atob(texteComplet);
+        const binaire = atob(morceaux.join(""));
         const octets = new Uint8Array(binaire.length);
-        for (let i = 0; i < binaire.length; i++) {
-          octets[i] = binaire.charCodeAt(i);
-        }
+        for (let i = 0; i < binaire.length; i++) octets[i] = binaire.charCodeAt(i);
         videoUrl = URL.createObjectURL(new Blob([octets], { type: "video/mp4" }));
       }
       await testerChargementVideo(videoUrl);
@@ -363,5 +272,6 @@ boutonJeu.addEventListener("click", () => {
       }
     });
   </script>
+  <script src="platformer.js"></script>
 </body>
 </html>
