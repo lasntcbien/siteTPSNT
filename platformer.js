@@ -200,6 +200,7 @@
       if (chevauche(joueur, e)) {
         if (joueur.vy > 0 && joueur.y + joueur.h - joueur.vy <= e.y + 8) {
           e.actif = false;
+          jouerCriChute();
           joueur.vy = -8.5;
         } else {
           terminerPartie("perdu");
@@ -238,15 +239,24 @@
       ctx.fillRect(p.x, p.y, p.w, 8);
     }
 
-    for (const piece of pieces) {
+            for (const piece of pieces) {
       if (piece.prise) continue;
-      ctx.fillStyle = "#facc15";
+      ctx.fillStyle = "#c68642";
       ctx.beginPath();
-      ctx.arc(piece.x, piece.y, 9, 0, Math.PI * 2);
+      ctx.arc(piece.x, piece.y, 10, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#a16207";
+      ctx.strokeStyle = "#78350f";
       ctx.lineWidth = 2;
       ctx.stroke();
+
+      ctx.fillStyle = "#3e2723";
+      ctx.beginPath();
+      ctx.arc(piece.x - 4, piece.y - 3, 1.8, 0, Math.PI * 2);
+      ctx.arc(piece.x + 3, piece.y - 4, 1.6, 0, Math.PI * 2);
+      ctx.arc(piece.x + 4, piece.y + 3, 1.9, 0, Math.PI * 2);
+      ctx.arc(piece.x - 3, piece.y + 4, 1.5, 0, Math.PI * 2);
+      ctx.arc(piece.x, piece.y + 1, 1.4, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     for (const e of ennemis) {
@@ -276,6 +286,7 @@
 
     ctx.restore();
   }
+
 
   function boucle() {
     if (!boucleActive) return;
