@@ -100,7 +100,71 @@
         { x: 1360, y: 231, w: 26, h: 24, vx: 2.2, minX: 1345, maxX: 1630 },
         { x: 1465, y: 146, w: 26, h: 24, vx: 1.4, minX: 1452, maxX: 1532 }
       ]
+    },
+    {
+      largeurMonde: 2200,
+      hauteurMonde: HAUTEUR,
+      depart: { x: 40, y: 200 },
+      ciel: "#0f172a",
+      colline: "#1e293b",
+      bonus: 750,
+      plateformes: [
+        { x: 0, y: 260, w: 280, h: 40 },
+        { x: 350, y: 225, w: 120, h: 18 },
+        { x: 540, y: 180, w: 120, h: 18 },
+        { x: 730, y: 235, w: 150, h: 65 },
+        { x: 960, y: 195, w: 130, h: 18 },
+        { x: 1170, y: 250, w: 290, h: 50 },
+        { x: 1260, y: 165, w: 110, h: 18 },
+        { x: 1540, y: 215, w: 130, h: 18 },
+        { x: 1750, y: 175, w: 120, h: 18 },
+        { x: 1940, y: 245, w: 260, h: 55 }
+      ],
+      drapeau: { x: 2090, y: 125, w: 12, h: 120 },
+      pieces: [
+        { x: 410, y: 195 }, { x: 600, y: 150 },
+        { x: 805, y: 205 }, { x: 1025, y: 165 },
+        { x: 1315, y: 135 }, { x: 1605, y: 185 },
+        { x: 1810, y: 145 }, { x: 2020, y: 215 }
+      ],
+      ennemis: [
+        { x: 745, y: 211, w: 26, h: 24, vx: 2.0, minX: 735, maxX: 850 },
+        { x: 1190, y: 226, w: 26, h: 24, vx: 2.5, minX: 1175, maxX: 1425 },
+        { x: 1960, y: 221, w: 26, h: 24, vx: 2.1, minX: 1945, maxX: 2060 }
+      ]
+    },
+    {
+      largeurMonde: LARGEUR,
+      hauteurMonde: 920,
+      depart: { x: 60, y: 810 },
+      ciel: "#1e1b4b",
+      colline: "#312e81",
+      bonus: 1000,
+      plateformes: [
+        { x: 0, y: 870, w: 510, h: 50 },
+        { x: 310, y: 790, w: 160, h: 18 },
+        { x: 90, y: 710, w: 170, h: 18 },
+        { x: 290, y: 630, w: 170, h: 18 },
+        { x: 70, y: 550, w: 180, h: 18 },
+        { x: 270, y: 470, w: 170, h: 18 },
+        { x: 80, y: 390, w: 170, h: 18 },
+        { x: 280, y: 310, w: 170, h: 18 },
+        { x: 100, y: 230, w: 170, h: 18 },
+        { x: 250, y: 150, w: 220, h: 22 }
+      ],
+      drapeau: { x: 420, y: 30, w: 12, h: 120 },
+      pieces: [
+        { x: 390, y: 760 }, { x: 175, y: 680 },
+        { x: 375, y: 600 }, { x: 160, y: 520 },
+        { x: 355, y: 440 }, { x: 165, y: 360 },
+        { x: 365, y: 280 }, { x: 185, y: 200 }
+      ],
+      ennemis: [
+        { x: 110, y: 526, w: 26, h: 24, vx: 1.6, minX: 75, maxX: 220 },
+        { x: 100, y: 366, w: 26, h: 24, vx: 1.8, minX: 85, maxX: 220 }
+      ]
     }
+
   ];
 
   const touches = { gauche: false, droite: false, saut: false };
@@ -111,6 +175,8 @@
   let largeurMonde = NIVEAUX[0].largeurMonde;
   let joueur;
   let cameraX = 0;
+  let hauteurMonde = NIVEAUX[0].hauteurMonde || HAUTEUR;
+  let cameraY = 0;
   let pieces = [];
   let ennemis = [];
   let etatPartie = "en_cours";
@@ -139,7 +205,7 @@
     }
     if (!affichageStatut) return;
     if (etatPartie === "gagne") {
-      affichageStatut.textContent = `2 niveaux finis en ${formaterTemps(tempsEcouleMs)} !`;
+      affichageStatut.textContent = `${NIVEAUX.length} niveaux finis en ${formaterTemps(tempsEcouleMs)} !`;
     } else if (etatPartie === "perdu") {
       affichageStatut.textContent = `Perdu au niveau ${indexNiveau + 1} ! Espace ou Rejouer`;
     } else {
@@ -154,8 +220,11 @@
     plateformes = niv.plateformes;
     drapeau = niv.drapeau;
     largeurMonde = niv.largeurMonde;
-    joueur = { x: 40, y: 200, w: 26, h: 32, vx: 0, vy: 0, auSol: false };
+        hauteurMonde = niv.hauteurMonde || HAUTEUR;
+    const depart = niv.depart || { x: 40, y: 200 };
+    joueur = { x: depart.x, y: depart.y, w: 26, h: 32, vx: 0, vy: 0, auSol: false };
     cameraX = 0;
+    cameraY = Math.max(0, Math.min(hauteurMonde - HAUTEUR, joueur.y - HAUTEUR * 0.6));
     etatPartie = "en_cours";
     if (!garderChrono) {
       scoreEnvoye = false;
@@ -245,7 +314,7 @@
       }
     }
 
-    if (joueur.y > HAUTEUR + 40) {
+    if (joueur.y > hauteurMonde + 40) {
       jouerCriChute();
       terminerPartie("perdu");
       return;
@@ -281,6 +350,8 @@
     }
 
     cameraX = Math.max(0, Math.min(largeurMonde - LARGEUR, joueur.x - LARGEUR * 0.35));
+    cameraY = Math.max(0, Math.min(hauteurMonde - HAUTEUR, joueur.y - HAUTEUR * 0.55));
+
   }
 
   function dessiner() {
@@ -297,7 +368,7 @@
     }
 
     ctx.save();
-    ctx.translate(-cameraX, 0);
+    ctx.translate(-cameraX, -cameraY);
 
     for (const p of plateformes) {
       ctx.fillStyle = "#78350f";
