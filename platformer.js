@@ -6,12 +6,11 @@
   const affichagePieces = document.getElementById("jeu-pieces");
   const affichageStatut = document.getElementById("jeu-statut");
   const affichageTimer = document.getElementById("jeu-timer");
-  const boutonRejouer = document.getElementById("btn-jeu-rejouer");
   const selectNiveau = document.getElementById("select-niveau");
-  let parcoursComplet = true;
-
+  const boutonRejouer = document.getElementById("btn-jeu-rejouer");
   const champPseudo = document.getElementById("input-pseudo");
   const listeLeaderboard = document.getElementById("liste-leaderboard");
+  const titreLeaderboard = document.getElementById("titre-leaderboard");
 
   const URL_FIREBASE = [
     "https://lasntcbien-default-rtdb",
@@ -23,13 +22,12 @@
   const EST_MOBILE = window.matchMedia("(pointer: coarse)").matches
     || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const NOM_LEADERBOARD = EST_MOBILE ? "leaderboard_mobile" : "leaderboard_pc";
-  const titreLeaderboard = document.getElementById("titre-leaderboard");
+
   if (titreLeaderboard) {
     titreLeaderboard.textContent = EST_MOBILE
       ? "Top 10 Téléphone (meilleurs temps)"
       : "Top 10 PC (meilleurs temps)";
   }
-
 
   const sonChute = new Audio("Wilhelm_scream.mp3");
   sonChute.preload = "auto";
@@ -107,6 +105,7 @@
 
   const touches = { gauche: false, droite: false, saut: false };
   let indexNiveau = 0;
+  let parcoursComplet = true;
   let plateformes = NIVEAUX[0].plateformes;
   let drapeau = NIVEAUX[0].drapeau;
   let largeurMonde = NIVEAUX[0].largeurMonde;
@@ -118,7 +117,6 @@
   let scoreEnvoye = false;
   let debutChrono = 0;
   let tempsEcouleMs = 0;
-  let dernierFrame = 0;
   let boucleActive = false;
   let idAnimation = null;
 
@@ -134,7 +132,22 @@
     if (affichageTimer) affichageTimer.textContent = formaterTemps(ms);
   }
 
-    function chargerNiveau(numero, garderChrono) {
+  function mettreAJourHud() {
+    if (affichagePieces) {
+      const nbPrises = pieces.filter((p) => p.prise).length;
+      affichagePieces.textContent = `${nbPrises} / ${pieces.length}`;
+    }
+    if (!affichageStatut) return;
+    if (etatPartie === "gagne") {
+      affichageStatut.textContent = `2 niveaux finis en ${formaterTemps(tempsEcouleMs)} !`;
+    } else if (etatPartie === "perdu") {
+      affichageStatut.textContent = `Perdu au niveau ${indexNiveau + 1} ! Espace ou Rejouer`;
+    } else {
+      affichageStatut.textContent = `Niveau ${indexNiveau + 1} / ${NIVEAUX.length}`;
+    }
+  }
+
+  function chargerNiveau(numero, garderChrono) {
     indexNiveau = numero;
     if (selectNiveau) selectNiveau.value = String(indexNiveau);
     const niv = NIVEAUX[indexNiveau];
@@ -155,28 +168,7 @@
     mettreAJourHud();
   }
 
-
-  function chargerNiveau(numero, garderChrono) {
-    indexNiveau = numero;
-    const niv = NIVEAUX[indexNiveau];
-    plateformes = niv.plateformes;
-    drapeau = niv.drapeau;
-    largeurMonde = niv.largeurMonde;
-    joueur = { x: 40, y: 200, w: 26, h: 32, vx: 0, vy: 0, auSol: false };
-    cameraX = 0;
-    etatPartie = "en_cours";
-    if (!garderChrono) {
-      scoreEnvoye = false;
-      debutChrono = performance.now();
-      tempsEcouleMs = 0;
-      afficherTimer(0);
-    }
-    pieces = niv.pieces.map((p) => ({ x: p.x, y: p.y, prise: false }));
-    ennemis = niv.ennemis.map((e) => ({ ...e, actif: true }));
-    mettreAJourHud();
-  }
-
-    function demarrerDepuisNiveau(numero) {
+  function demarrerDepuisNiveau(numero) {
     sonChute.pause();
     sonChute.currentTime = 0;
     parcoursComplet = numero === 0;
@@ -187,7 +179,6 @@
     const choisi = selectNiveau ? Number(selectNiveau.value) || 0 : 0;
     demarrerDepuisNiveau(choisi);
   }
-
 
   function chevauche(a, b) {
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -212,9 +203,8 @@
       scoreEnvoye = true;
       envoyerScore(tempsEcouleMs);
     }
-
   }
-  function mettreAJour(dt = 1) {
+  function mettreAJour() {
     if (etatPartie !== "en_cours") return;
     tempsEcouleMs = performance.now() - debutChrono;
     afficherTimer(tempsEcouleMs);
@@ -274,7 +264,7 @@
       e.x += e.vx;
       if (e.x < e.minX || e.x + e.w > e.maxX) e.vx *= -1;
       if (chevauche(joueur, e)) {
-          if (joueur.vy > 0 && joueur.y + joueur.h - joueur.vy <= e.y + 8) {
+        if (joueur.vy > 0 && joueur.y + joueur.h - joueur.vy <= e.y + 8) {
           e.actif = false;
           jouerCriChute();
           joueur.vy = -8.5;
@@ -362,7 +352,8 @@
     ctx.fillRect(joueur.x + 15, joueur.y + 8, 6, 6);
 
     ctx.restore();
-        if (etatPartie !== "en_cours") {
+
+    if (etatPartie !== "en_cours") {
       ctx.fillStyle = "rgba(15, 23, 42, 0.62)";
       ctx.fillRect(0, 0, LARGEUR, HAUTEUR);
 
@@ -387,15 +378,12 @@
     }
   }
 
-      function boucle() {
+  function boucle() {
     if (!boucleActive) return;
     mettreAJour();
     dessiner();
     idAnimation = requestAnimationFrame(boucle);
   }
-
-
-
   function afficherMessageClassement(texte) {
     if (!listeLeaderboard) return;
     listeLeaderboard.textContent = "";
@@ -430,7 +418,7 @@
     }
   }
 
-    async function envoyerScore(ms) {
+  async function envoyerScore(ms) {
     const pseudo = ((champPseudo && champPseudo.value.trim()) || "Anonyme").slice(0, 16);
     const tempsMs = Math.max(1000, Math.round(ms));
     try {
@@ -478,17 +466,16 @@
     });
   }
 
-    function definirTouche(e, actif) {
+  function definirTouche(e, actif) {
     if (!boucleActive) return;
     if (document.activeElement === champPseudo) return;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(e.code)) {
       e.preventDefault();
     }
-        if (actif && !e.repeat && e.code === "Space" && etatPartie !== "en_cours") {
+    if (actif && !e.repeat && e.code === "Space" && etatPartie !== "en_cours") {
       reinitialiserNiveau();
       return;
     }
-
     if (e.code === "ArrowLeft" || e.code === "KeyA") touches.gauche = actif;
     if (e.code === "ArrowRight" || e.code === "KeyD") touches.droite = actif;
     if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") {
@@ -496,11 +483,10 @@
     }
   }
 
-
   window.addEventListener("keydown", (e) => definirTouche(e, true));
   window.addEventListener("keyup", (e) => definirTouche(e, false));
 
-    const zoneJoystick = document.getElementById("joystick-zone");
+  const zoneJoystick = document.getElementById("joystick-zone");
   const pouceJoystick = document.getElementById("joystick-pouce");
   const boutonSautMobile = document.getElementById("btn-saut-mobile");
   let idDoigtJoystick = null;
@@ -555,16 +541,15 @@
     boutonSautMobile.addEventListener("pointerleave", relacherSaut);
   }
 
-
   if (boutonRejouer) boutonRejouer.addEventListener("click", reinitialiserNiveau);
-      if (selectNiveau) {
+
+  if (selectNiveau) {
     selectNiveau.addEventListener("change", () => {
       const choisi = Number(selectNiveau.value) || 0;
       selectNiveau.blur();
       demarrerDepuisNiveau(choisi);
     });
   }
-
 
   window.demarrerPlateforme = () => {
     chargerLeaderboard();
@@ -576,11 +561,11 @@
   };
 
   window.arreterPlateforme = () => {
-    reinitialiserJoystick();
     boucleActive = false;
     touches.gauche = false;
     touches.droite = false;
     touches.saut = false;
+    reinitialiserJoystick();
     if (idAnimation !== null) cancelAnimationFrame(idAnimation);
   };
 
