@@ -399,22 +399,43 @@
     }
   }
 
-  async function envoyerScore(ms) {
+    async function envoyerScore(ms) {
     const pseudo = ((champPseudo && champPseudo.value.trim()) || "Anonyme").slice(0, 16);
     const tempsMs = Math.max(1000, Math.round(ms));
     try {
-      const rep = await fetch(`${URL_FIREBASE}/leaderboard.json`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pseudo, tempsMs })
-      });
-      if (!rep.ok) throw new Error(`HTTP ${rep.status}`);
+      const repLecture = await fetch(`${URL_FIREBASE}/leaderboard.json`, { cache: "no-store" });
+      if (!repLecture.ok) throw new Error(`HTTP ${repLecture.status}`);
+      const donnees = await repLecture.json();
+
+      const scores = donnees
+        ? Object.values(donnees)
+            .filter((s) => s && typeof s.tempsMs === "number")
+            .map((s) => ({
+              pseudo: String(s.pseudo || "Anonyme").slice(0, 16),
+              tempsMs: Math.max(1000, Math.min(3600000, Math.round(s.tempsMs)))
+            }))
+        : [];
+
+      const top10 = [...scores, { pseudo, tempsMs }]
+        .sort((a, b) => a.tempsMs - b.tempsMs)
+        .slice(0, 10);
+
+      const entreDansTop10 = top10.some((s) => s.pseudo === pseudo && s.tempsMs === tempsMs);
+      if (entreDansTop10) {
+        const repEcriture = await fetch(`${URL_FIREBASE}/leaderboard.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(top10)
+        });
+        if (!repEcriture.ok) throw new Error(`HTTP ${repEcriture.status}`);
+      }
+
       await chargerLeaderboard();
     } catch (e) {
       afficherMessageClassement(`Erreur d'envoi (${e.message})`);
     }
   }
-
+  
   if (champPseudo) {
     try {
       champPseudo.value = localStorage.getItem(CLE_PSEUDO) || "";
