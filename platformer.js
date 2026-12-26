@@ -105,6 +105,7 @@
   let scoreEnvoye = false;
   let debutChrono = 0;
   let tempsEcouleMs = 0;
+  let dernierFrame = 0;
   let boucleActive = false;
   let idAnimation = null;
 
@@ -185,7 +186,7 @@
       envoyerScore(tempsEcouleMs);
     }
   }
-  function mettreAJour() {
+  function mettreAJour(dt = 1) {
     if (etatPartie !== "en_cours") return;
     tempsEcouleMs = performance.now() - debutChrono;
     afficherTimer(tempsEcouleMs);
@@ -198,7 +199,7 @@
       joueur.auSol = false;
     }
 
-    joueur.x += joueur.vx;
+    joueur.x += joueur.vx * dt;
     if (joueur.x < 0) joueur.x = 0;
     if (joueur.x + joueur.w > largeurMonde) joueur.x = largeurMonde - joueur.w;
 
@@ -209,8 +210,8 @@
       }
     }
 
-    joueur.vy += GRAVITE;
-    joueur.y += joueur.vy;
+    joueur.vy += GRAVITE * dt;
+    joueur.y += joueur.vy * dt;
     joueur.auSol = false;
 
     for (const p of plateformes) {
@@ -242,10 +243,10 @@
 
     for (const e of ennemis) {
       if (!e.actif) continue;
-      e.x += e.vx;
+      e.x += e.vx * dt;
       if (e.x < e.minX || e.x + e.w > e.maxX) e.vx *= -1;
       if (chevauche(joueur, e)) {
-        if (joueur.vy > 0 && joueur.y + joueur.h - joueur.vy <= e.y + 8) {
+          if (joueur.vy > 0 && joueur.y + joueur.h - joueur.vy * dt <= e.y + 8) {
           e.actif = false;
           jouerCriChute();
           joueur.vy = -8.5;
@@ -358,12 +359,16 @@
     }
   }
 
-  function boucle() {
+    function boucle(maintenant = performance.now()) {
     if (!boucleActive) return;
-    mettreAJour();
+    if (!dernierFrame) dernierFrame = maintenant;
+    const dt = Math.min(2.5, (maintenant - dernierFrame) / (1000 / 60));
+    dernierFrame = maintenant;
+    mettreAJour(dt);
     dessiner();
     idAnimation = requestAnimationFrame(boucle);
   }
+
 
   function afficherMessageClassement(texte) {
     if (!listeLeaderboard) return;
@@ -435,7 +440,7 @@
       afficherMessageClassement(`Erreur d'envoi (${e.message})`);
     }
   }
-  
+
   if (champPseudo) {
     try {
       champPseudo.value = localStorage.getItem(CLE_PSEUDO) || "";
