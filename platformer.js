@@ -419,12 +419,61 @@
   window.addEventListener("keydown", (e) => definirTouche(e, true));
   window.addEventListener("keyup", (e) => definirTouche(e, false));
 
-  document.querySelectorAll("[data-ctrl]").forEach((btn) => {
-    const action = btn.dataset.ctrl;
-    btn.addEventListener("pointerdown", () => { touches[action] = true; });
-    btn.addEventListener("pointerup", () => { touches[action] = false; });
-    btn.addEventListener("pointerleave", () => { touches[action] = false; });
-  });
+    const zoneJoystick = document.getElementById("joystick-zone");
+  const pouceJoystick = document.getElementById("joystick-pouce");
+  const boutonSautMobile = document.getElementById("btn-saut-mobile");
+  let idDoigtJoystick = null;
+
+  function reinitialiserJoystick() {
+    idDoigtJoystick = null;
+    touches.gauche = false;
+    touches.droite = false;
+    if (pouceJoystick) pouceJoystick.style.transform = "translate(-50%, -50%)";
+  }
+
+  function majJoystick(clientX) {
+    if (!zoneJoystick || !pouceJoystick) return;
+    const rect = zoneJoystick.getBoundingClientRect();
+    const centreX = rect.left + rect.width / 2;
+    const maxDeplacement = rect.width / 2 - 22;
+    const dx = Math.max(-maxDeplacement, Math.min(maxDeplacement, clientX - centreX));
+    const seuil = 10;
+
+    pouceJoystick.style.transform = `translate(calc(-50% + ${dx}px), -50%)`;
+    touches.gauche = dx < -seuil;
+    touches.droite = dx > seuil;
+  }
+
+  if (zoneJoystick) {
+    zoneJoystick.addEventListener("pointerdown", (e) => {
+      if (idDoigtJoystick !== null) return;
+      idDoigtJoystick = e.pointerId;
+      zoneJoystick.setPointerCapture(e.pointerId);
+      majJoystick(e.clientX);
+    });
+    zoneJoystick.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== idDoigtJoystick) return;
+      majJoystick(e.clientX);
+    });
+    const relacherJoystick = (e) => {
+      if (e.pointerId !== idDoigtJoystick) return;
+      reinitialiserJoystick();
+    };
+    zoneJoystick.addEventListener("pointerup", relacherJoystick);
+    zoneJoystick.addEventListener("pointercancel", relacherJoystick);
+  }
+
+  if (boutonSautMobile) {
+    boutonSautMobile.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      touches.saut = true;
+    });
+    const relacherSaut = () => { touches.saut = false; };
+    boutonSautMobile.addEventListener("pointerup", relacherSaut);
+    boutonSautMobile.addEventListener("pointercancel", relacherSaut);
+    boutonSautMobile.addEventListener("pointerleave", relacherSaut);
+  }
+
 
   if (boutonRejouer) boutonRejouer.addEventListener("click", reinitialiserNiveau);
 
@@ -438,6 +487,7 @@
   };
 
   window.arreterPlateforme = () => {
+    reinitialiserJoystick();
     boucleActive = false;
     touches.gauche = false;
     touches.droite = false;

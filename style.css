@@ -153,17 +153,52 @@ button:disabled {
 
 .controles-tactiles {
   display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 8px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.controles-tactiles button {
-  padding: 10px 16px;
+.joystick-zone {
+  position: relative;
+  width: 140px;
+  height: 60px;
+  border-radius: 999px;
+  background-color: #cbd5e1;
+  border: 2px solid #0f766e;
+  touch-action: none;
+}
+
+.joystick-pouce {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background-color: #0f766e;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.25);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.btn-saut-mobile {
+  min-width: 96px;
+  height: 60px;
+  padding: 0 18px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background-color: #0f766e;
   color: white;
-  font-weight: 600;
-  touch-action: manipulation;
+  font-size: 1rem;
+  font-weight: 700;
+  touch-action: none;
 }
+
+.btn-saut-mobile:active {
+  background-color: #115e59;
+  transform: scale(0.96);
+}
+

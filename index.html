@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=10">
   <title>Cookie bienséance</title>
   <style>
     #confetti-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -37,11 +37,12 @@
         <button id="btn-jeu-rejouer" type="button">Restart</button>
       </div>
       <canvas id="jeu-canvas" width="510" height="300"></canvas>
-      <div class="controles-tactiles">
-        <button type="button" data-ctrl="gauche">Gauche</button>
-        <button type="button" data-ctrl="droite">Droite</button>
-        <button type="button" data-ctrl="saut">Sauter</button>
-      </div>
+        <div class="controles-tactiles">
+          <div id="joystick-zone" class="joystick-zone" aria-label="Joystick gauche droite">
+            <div id="joystick-pouce" class="joystick-pouce"></div>
+          </div>
+          <button id="btn-saut-mobile" class="btn-saut-mobile" type="button">Sauter</button>
+        </div>
       <div class="classement">
         <label for="input-pseudo">Pseudo :</label>
         <input id="input-pseudo" type="text" maxlength="16" placeholder="Ton pseudo">
@@ -281,6 +282,6 @@
       }
     });
   </script>
-  <script src="platformer.js?v=9"></script>
+  <script src="platformer.js?v=10"></script>
 </body>
 </html>
