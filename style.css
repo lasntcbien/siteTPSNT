@@ -108,6 +108,12 @@ body {
   text-shadow: 1px 1px 1px black;
 }
 
+.btnjeu {
+  color: white;
+  background-color: #0f766e;
+  text-shadow: 1px 1px 1px black;
+}
+
 button:disabled {
   background-color: #9ca3af;
   background-image: none;
@@ -120,12 +126,6 @@ button:disabled {
   background-color: yellow;
   color: white;
   opacity: 1;
-}
-
-.btnjeu {
-  color: white;
-  background-color: #0f766e;
-  text-shadow: 1px 1px 1px black;
 }
 
 #zone-jeu {
@@ -202,3 +202,26 @@ button:disabled {
   transform: scale(0.96);
 }
 
+.classement {
+  margin-top: 12px;
+  padding: 10px;
+  background-color: rgb(255 255 255 / 0.85);
+  border-radius: 10px;
+  text-align: left;
+  font-size: 0.9rem;
+}
+
+.classement input {
+  padding: 6px 8px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+}
+
+.classement h4 {
+  margin: 10px 0 6px;
+}
+
+.classement ol {
+  margin: 0;
+  padding-left: 20px;
+}
