@@ -7,6 +7,9 @@
   const affichageStatut = document.getElementById("jeu-statut");
   const affichageTimer = document.getElementById("jeu-timer");
   const boutonRejouer = document.getElementById("btn-jeu-rejouer");
+  const selectNiveau = document.getElementById("select-niveau");
+  let parcoursComplet = true;
+
   const champPseudo = document.getElementById("input-pseudo");
   const listeLeaderboard = document.getElementById("liste-leaderboard");
 
@@ -131,20 +134,27 @@
     if (affichageTimer) affichageTimer.textContent = formaterTemps(ms);
   }
 
-  function mettreAJourHud() {
-    if (affichagePieces) {
-      const nbPrises = pieces.filter((p) => p.prise).length;
-      affichagePieces.textContent = `${nbPrises} / ${pieces.length}`;
+    function chargerNiveau(numero, garderChrono) {
+    indexNiveau = numero;
+    if (selectNiveau) selectNiveau.value = String(indexNiveau);
+    const niv = NIVEAUX[indexNiveau];
+    plateformes = niv.plateformes;
+    drapeau = niv.drapeau;
+    largeurMonde = niv.largeurMonde;
+    joueur = { x: 40, y: 200, w: 26, h: 32, vx: 0, vy: 0, auSol: false };
+    cameraX = 0;
+    etatPartie = "en_cours";
+    if (!garderChrono) {
+      scoreEnvoye = false;
+      debutChrono = performance.now();
+      tempsEcouleMs = 0;
+      afficherTimer(0);
     }
-    if (!affichageStatut) return;
-    if (etatPartie === "gagne") {
-      affichageStatut.textContent = `2 niveaux finis en ${formaterTemps(tempsEcouleMs)} !`;
-        } else if (etatPartie === "perdu") {
-      affichageStatut.textContent = `Perdu au niveau ${indexNiveau + 1} ! Appuie sur espace ou clique sur Rejouer`;
-    } else {
-      affichageStatut.textContent = `Niveau ${indexNiveau + 1} / ${NIVEAUX.length}`;
-    }
+    pieces = niv.pieces.map((p) => ({ x: p.x, y: p.y, prise: false }));
+    ennemis = niv.ennemis.map((e) => ({ ...e, actif: true }));
+    mettreAJourHud();
   }
+
 
   function chargerNiveau(numero, garderChrono) {
     indexNiveau = numero;
@@ -166,11 +176,18 @@
     mettreAJourHud();
   }
 
-  function reinitialiserNiveau() {
+    function demarrerDepuisNiveau(numero) {
     sonChute.pause();
     sonChute.currentTime = 0;
-    chargerNiveau(0, false);
+    parcoursComplet = numero === 0;
+    chargerNiveau(numero, false);
   }
+
+  function reinitialiserNiveau() {
+    const choisi = selectNiveau ? Number(selectNiveau.value) || 0 : 0;
+    demarrerDepuisNiveau(choisi);
+  }
+
 
   function chevauche(a, b) {
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -191,10 +208,11 @@
     afficherTimer(tempsEcouleMs);
     etatPartie = resultat;
     mettreAJourHud();
-    if (resultat === "gagne" && !scoreEnvoye) {
+    if (resultat === "gagne" && !scoreEnvoye && parcoursComplet) {
       scoreEnvoye = true;
       envoyerScore(tempsEcouleMs);
     }
+
   }
   function mettreAJour(dt = 1) {
     if (etatPartie !== "en_cours") return;
@@ -539,6 +557,14 @@
 
 
   if (boutonRejouer) boutonRejouer.addEventListener("click", reinitialiserNiveau);
+      if (selectNiveau) {
+    selectNiveau.addEventListener("change", () => {
+      const choisi = Number(selectNiveau.value) || 0;
+      selectNiveau.blur();
+      demarrerDepuisNiveau(choisi);
+    });
+  }
+
 
   window.demarrerPlateforme = () => {
     chargerLeaderboard();
