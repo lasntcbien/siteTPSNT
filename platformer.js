@@ -341,7 +341,7 @@
         ? "VICTOIRE !"
         : `PERDU (Niveau ${indexNiveau + 1})`;
       const sousTitre = etatPartie === "gagne"
-        ? `Temps final : ${formaterTemps(tempsEcouleMs)}`
+        ? `Temps : ${formaterTemps(tempsEcouleMs)} — Espace ou Rejouer`
         : "Appuie sur Espace ou Rejouer";
 
       ctx.textAlign = "center";
@@ -432,10 +432,11 @@
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(e.code)) {
       e.preventDefault();
     }
-    if (actif && !e.repeat && e.code === "Space" && etatPartie === "perdu") {
+        if (actif && !e.repeat && e.code === "Space" && etatPartie !== "en_cours") {
       reinitialiserNiveau();
       return;
     }
+
     if (e.code === "ArrowLeft" || e.code === "KeyA") touches.gauche = actif;
     if (e.code === "ArrowRight" || e.code === "KeyD") touches.droite = actif;
     if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") {
