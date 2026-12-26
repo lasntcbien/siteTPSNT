@@ -268,7 +268,7 @@
     afficherTimer(tempsEcouleMs);
     etatPartie = resultat;
     mettreAJourHud();
-    if (resultat === "gagne" && !scoreEnvoye && parcoursComplet) {
+    if (resultat === "gagne" && !scoreEnvoye) {
       scoreEnvoye = true;
       envoyerScore(tempsEcouleMs);
     }
