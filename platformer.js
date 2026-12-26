@@ -17,7 +17,8 @@
     "app"
   ].join(".");
   const CLE_PSEUDO = "capytale_clicker_pseudo_v1";
-    const sonChute = new Audio("Wilhelm_scream.mp3");
+
+  const sonChute = new Audio("Wilhelm_scream.mp3");
   sonChute.preload = "auto";
 
   function jouerCriChute() {
@@ -25,13 +26,13 @@
     sonChute.play().catch(() => {});
   }
 
-
   const LARGEUR = canvas.width;
   const HAUTEUR = canvas.height;
   const GRAVITE = 0.6;
   const VITESSE = 4.2;
   const FORCE_SAUT = -11.5;
-    const NIVEAUX = [
+
+  const NIVEAUX = [
     {
       largeurMonde: 1750,
       ciel: "#bae6fd",
@@ -91,27 +92,21 @@
     }
   ];
 
+  const touches = { gauche: false, droite: false, saut: false };
   let indexNiveau = 0;
   let plateformes = NIVEAUX[0].plateformes;
   let drapeau = NIVEAUX[0].drapeau;
   let largeurMonde = NIVEAUX[0].largeurMonde;
-
-
-  const touches = { gauche: false, droite: false, saut: false };
-
   let joueur;
   let cameraX = 0;
   let pieces = [];
   let ennemis = [];
-  let etatPartie = "en_cours"; // "en_cours" | "gagne" | "perdu"
+  let etatPartie = "en_cours";
   let scoreEnvoye = false;
   let debutChrono = 0;
   let tempsEcouleMs = 0;
   let boucleActive = false;
   let idAnimation = null;
-
-
-
 
   function formaterTemps(ms) {
     const surMs = Math.max(0, Math.round(ms));
@@ -132,68 +127,66 @@
     }
     if (!affichageStatut) return;
     if (etatPartie === "gagne") {
-      affichageStatut.textContent = `Arrivée en ${formaterTemps(tempsEcouleMs)} ! (+250 pts)`;
+      affichageStatut.textContent = `2 niveaux finis en ${formaterTemps(tempsEcouleMs)} !`;
     } else if (etatPartie === "perdu") {
-      affichageStatut.textContent = "Raté ! Clique sur Rejouer";
+      affichageStatut.textContent = `Perdu au niveau ${indexNiveau + 1} ! Clique sur Rejouer`;
     } else {
-      affichageStatut.textContent = "Atteins le drapeau à droite";
+      affichageStatut.textContent = `Niveau ${indexNiveau + 1} / ${NIVEAUX.length}`;
     }
+  }
+
+  function chargerNiveau(numero, garderChrono) {
+    indexNiveau = numero;
+    const niv = NIVEAUX[indexNiveau];
+    plateformes = niv.plateformes;
+    drapeau = niv.drapeau;
+    largeurMonde = niv.largeurMonde;
+    joueur = { x: 40, y: 200, w: 26, h: 32, vx: 0, vy: 0, auSol: false };
+    cameraX = 0;
+    etatPartie = "en_cours";
+    if (!garderChrono) {
+      scoreEnvoye = false;
+      debutChrono = performance.now();
+      tempsEcouleMs = 0;
+      afficherTimer(0);
+    }
+    pieces = niv.pieces.map((p) => ({ x: p.x, y: p.y, prise: false }));
+    ennemis = niv.ennemis.map((e) => ({ ...e, actif: true }));
+    mettreAJourHud();
   }
 
   function reinitialiserNiveau() {
     sonChute.pause();
     sonChute.currentTime = 0;
-    joueur = { x: 40, y: 200, w: 26, h: 32, vx: 0, vy: 0, auSol: false };
-    cameraX = 0;
-    etatPartie = "en_cours";
-    scoreEnvoye = false;
-    debutChrono = performance.now();
-    tempsEcouleMs = 0;
-    pieces = [
-      { x: 270, y: 160, prise: false },
-      { x: 305, y: 160, prise: false },
-      { x: 565, y: 150, prise: false },
-      { x: 600, y: 150, prise: false },
-      { x: 880, y: 190, prise: false },
-      { x: 1160, y: 145, prise: false },
-      { x: 1195, y: 145, prise: false },
-      { x: 1480, y: 225, prise: false }
-    ];
-    ennemis = [
-      { x: 470, y: 236, w: 26, h: 24, vx: 1.5, minX: 445, maxX: 710, actif: true },
-      { x: 1060, y: 236, w: 26, h: 24, vx: 1.8, minX: 1025, maxX: 1310, actif: true }
-    ];
-    afficherTimer(0);
-    mettreAJourHud();
+    chargerNiveau(0, false);
   }
 
   function chevauche(a, b) {
-    return (
-      a.x < b.x + b.w &&
-      a.x + a.w > b.x &&
-      a.y < b.y + b.h &&
-      a.y + a.h > b.y
-    );
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   }
 
   function terminerPartie(resultat) {
     if (etatPartie !== "en_cours") return;
+    if (resultat === "gagne") {
+      if (typeof window.ajouter === "function") {
+        window.ajouter(NIVEAUX[indexNiveau].bonus);
+      }
+      if (indexNiveau + 1 < NIVEAUX.length) {
+        chargerNiveau(indexNiveau + 1, true);
+        return;
+      }
+    }
     tempsEcouleMs = performance.now() - debutChrono;
     afficherTimer(tempsEcouleMs);
     etatPartie = resultat;
     mettreAJourHud();
-
     if (resultat === "gagne" && !scoreEnvoye) {
       scoreEnvoye = true;
-      if (typeof window.ajouter === "function") {
-        window.ajouter(250);
-      }
       envoyerScore(tempsEcouleMs);
     }
   }
   function mettreAJour() {
     if (etatPartie !== "en_cours") return;
-
     tempsEcouleMs = performance.now() - debutChrono;
     afficherTimer(tempsEcouleMs);
 
@@ -207,7 +200,7 @@
 
     joueur.x += joueur.vx;
     if (joueur.x < 0) joueur.x = 0;
-    if (joueur.x + joueur.w > LARGEUR_MONDE) joueur.x = LARGEUR_MONDE - joueur.w;
+    if (joueur.x + joueur.w > largeurMonde) joueur.x = largeurMonde - joueur.w;
 
     for (const p of plateformes) {
       if (chevauche(joueur, p)) {
@@ -241,7 +234,7 @@
 
     for (const piece of pieces) {
       if (piece.prise) continue;
-      if (chevauche(joueur, { x: piece.x - 9, y: piece.y - 9, w: 18, h: 18 })) {
+      if (chevauche(joueur, { x: piece.x - 10, y: piece.y - 10, w: 20, h: 20 })) {
         piece.prise = true;
         mettreAJourHud();
       }
@@ -268,16 +261,17 @@
       return;
     }
 
-    cameraX = Math.max(0, Math.min(LARGEUR_MONDE - LARGEUR, joueur.x - LARGEUR * 0.35));
+    cameraX = Math.max(0, Math.min(largeurMonde - LARGEUR, joueur.x - LARGEUR * 0.35));
   }
 
   function dessiner() {
+    const niv = NIVEAUX[indexNiveau];
     ctx.clearRect(0, 0, LARGEUR, HAUTEUR);
-    ctx.fillStyle = "#bae6fd";
+    ctx.fillStyle = niv.ciel;
     ctx.fillRect(0, 0, LARGEUR, HAUTEUR);
 
-    ctx.fillStyle = "#86efac";
-    for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = niv.colline;
+    for (let i = 0; i < 7; i++) {
       ctx.beginPath();
       ctx.arc(i * 340 - cameraX * 0.4, HAUTEUR, 120, Math.PI, 0);
       ctx.fill();
@@ -293,7 +287,7 @@
       ctx.fillRect(p.x, p.y, p.w, 8);
     }
 
-            for (const piece of pieces) {
+    for (const piece of pieces) {
       if (piece.prise) continue;
       ctx.fillStyle = "#c68642";
       ctx.beginPath();
@@ -340,7 +334,6 @@
 
     ctx.restore();
   }
-
 
   function boucle() {
     if (!boucleActive) return;
