@@ -3,7 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="style.css?v=10">
+    <script>
+    const lienCss = document.createElement("link");
+    lienCss.rel = "stylesheet";
+    lienCss.href = `style.css?v=${Date.now()}`;
+    document.head.appendChild(lienCss);
+  </script>
+
   <title>Cookie bienséance</title>
   <style>
     #confetti-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -282,6 +288,10 @@
       }
     });
   </script>
-  <script src="platformer.js?v=15"></script>
+    <script>
+    const scriptJeu = document.createElement("script");
+    scriptJeu.src = `platformer.js?v=${Date.now()}`;
+    document.body.appendChild(scriptJeu);
+  </script>
 </body>
 </html>
