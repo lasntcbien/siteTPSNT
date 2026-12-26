@@ -128,8 +128,8 @@
     if (!affichageStatut) return;
     if (etatPartie === "gagne") {
       affichageStatut.textContent = `2 niveaux finis en ${formaterTemps(tempsEcouleMs)} !`;
-    } else if (etatPartie === "perdu") {
-      affichageStatut.textContent = `Perdu au niveau ${indexNiveau + 1} ! Clique sur Rejouer`;
+        } else if (etatPartie === "perdu") {
+      affichageStatut.textContent = `Perdu au niveau ${indexNiveau + 1} ! Appuie sur espace ou clique sur Rejouer`;
     } else {
       affichageStatut.textContent = `Niveau ${indexNiveau + 1} / ${NIVEAUX.length}`;
     }
@@ -403,11 +403,15 @@
     });
   }
 
-  function definirTouche(e, actif) {
+    function definirTouche(e, actif) {
     if (!boucleActive) return;
     if (document.activeElement === champPseudo) return;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(e.code)) {
       e.preventDefault();
+    }
+    if (actif && !e.repeat && e.code === "Space" && etatPartie === "perdu") {
+      reinitialiserNiveau();
+      return;
     }
     if (e.code === "ArrowLeft" || e.code === "KeyA") touches.gauche = actif;
     if (e.code === "ArrowRight" || e.code === "KeyD") touches.droite = actif;
@@ -415,6 +419,7 @@
       touches.saut = actif;
     }
   }
+
 
   window.addEventListener("keydown", (e) => definirTouche(e, true));
   window.addEventListener("keyup", (e) => definirTouche(e, false));
