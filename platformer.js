@@ -308,7 +308,13 @@ if (affichageTimer) affichageTimer.textContent = formaterTemps(0);
     touches.saut = false;
     if (idAnimation !== null) cancelAnimationFrame(idAnimation);
   };
-const URL_FIREBASE = "https://lasntcbien-default-rtdb.europe-west1.firebasedatabase.app";
+const URL_FIREBASE = [
+  "https://lasntcbien-default-rtdb",
+  "europe-west1",
+  "firebasedatabase",
+  "app"
+].join(".");
+
 const CLE_PSEUDO = "capytale_clicker_pseudo_v1";
 const champPseudo = document.getElementById("input-pseudo");
 const listeLeaderboard = document.getElementById("liste-leaderboard");
