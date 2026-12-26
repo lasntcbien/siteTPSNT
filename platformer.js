@@ -17,6 +17,14 @@
     "app"
   ].join(".");
   const CLE_PSEUDO = "capytale_clicker_pseudo_v1";
+    const sonChute = new Audio("Wilhelm_scream.mp3");
+  sonChute.preload = "auto";
+
+  function jouerCriChute() {
+    sonChute.currentTime = 0;
+    sonChute.play().catch(() => {});
+  }
+
 
   const LARGEUR = canvas.width;
   const HAUTEUR = canvas.height;
