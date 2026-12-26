@@ -17,6 +17,16 @@
     "app"
   ].join(".");
   const CLE_PSEUDO = "capytale_clicker_pseudo_v1";
+  const EST_MOBILE = window.matchMedia("(pointer: coarse)").matches
+    || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const NOM_LEADERBOARD = EST_MOBILE ? "leaderboard_mobile" : "leaderboard_pc";
+  const titreLeaderboard = document.getElementById("titre-leaderboard");
+  if (titreLeaderboard) {
+    titreLeaderboard.textContent = EST_MOBILE
+      ? "Top 10 Téléphone (meilleurs temps)"
+      : "Top 10 PC (meilleurs temps)";
+  }
+
 
   const sonChute = new Audio("Wilhelm_scream.mp3");
   sonChute.preload = "auto";
@@ -199,7 +209,7 @@
       joueur.auSol = false;
     }
 
-    joueur.x += joueur.vx * dt;
+    joueur.x += joueur.vx;
     if (joueur.x < 0) joueur.x = 0;
     if (joueur.x + joueur.w > largeurMonde) joueur.x = largeurMonde - joueur.w;
 
@@ -210,8 +220,8 @@
       }
     }
 
-    joueur.vy += GRAVITE * dt;
-    joueur.y += joueur.vy * dt;
+    joueur.vy += GRAVITE;
+    joueur.y += joueur.vy;
     joueur.auSol = false;
 
     for (const p of plateformes) {
@@ -243,10 +253,10 @@
 
     for (const e of ennemis) {
       if (!e.actif) continue;
-      e.x += e.vx * dt;
+      e.x += e.vx;
       if (e.x < e.minX || e.x + e.w > e.maxX) e.vx *= -1;
       if (chevauche(joueur, e)) {
-          if (joueur.vy > 0 && joueur.y + joueur.h - joueur.vy * dt <= e.y + 8) {
+          if (joueur.vy > 0 && joueur.y + joueur.h - joueur.vy <= e.y + 8) {
           e.actif = false;
           jouerCriChute();
           joueur.vy = -8.5;
@@ -359,15 +369,13 @@
     }
   }
 
-    function boucle(maintenant = performance.now()) {
+      function boucle() {
     if (!boucleActive) return;
-    if (!dernierFrame) dernierFrame = maintenant;
-    const dt = Math.min(2.5, (maintenant - dernierFrame) / (1000 / 60));
-    dernierFrame = maintenant;
-    mettreAJour(dt);
+    mettreAJour();
     dessiner();
     idAnimation = requestAnimationFrame(boucle);
   }
+
 
 
   function afficherMessageClassement(texte) {
@@ -381,7 +389,7 @@
   async function chargerLeaderboard() {
     if (!listeLeaderboard) return;
     try {
-      const rep = await fetch(`${URL_FIREBASE}/leaderboard.json`, { cache: "no-store" });
+      const rep = await fetch(`${URL_FIREBASE}/${NOM_LEADERBOARD}.json`, { cache: "no-store" });
       if (!rep.ok) throw new Error(`HTTP ${rep.status}`);
       const donnees = await rep.json();
       const scores = donnees
@@ -408,7 +416,7 @@
     const pseudo = ((champPseudo && champPseudo.value.trim()) || "Anonyme").slice(0, 16);
     const tempsMs = Math.max(1000, Math.round(ms));
     try {
-      const repLecture = await fetch(`${URL_FIREBASE}/leaderboard.json`, { cache: "no-store" });
+      const repLecture = await fetch(`${URL_FIREBASE}/${NOM_LEADERBOARD}.json`, { cache: "no-store" });
       if (!repLecture.ok) throw new Error(`HTTP ${repLecture.status}`);
       const donnees = await repLecture.json();
 
@@ -427,7 +435,7 @@
 
       const entreDansTop10 = top10.some((s) => s.pseudo === pseudo && s.tempsMs === tempsMs);
       if (entreDansTop10) {
-        const repEcriture = await fetch(`${URL_FIREBASE}/leaderboard.json`, {
+        const repEcriture = await fetch(`${URL_FIREBASE}/${NOM_LEADERBOARD}.json`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(top10)
