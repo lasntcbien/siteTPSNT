@@ -121,3 +121,49 @@ button:disabled {
   color: white;
   opacity: 1;
 }
+
+.btnjeu {
+  color: white;
+  background-color: #0f766e;
+  text-shadow: 1px 1px 1px black;
+}
+
+#zone-jeu {
+  display: none;
+  margin-top: 16px;
+}
+
+.jeu-hud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.9rem;
+}
+
+#jeu-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 2px solid #0f766e;
+  border-radius: 10px;
+}
+
+.controles-tactiles {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.controles-tactiles button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background-color: #0f766e;
+  color: white;
+  font-weight: 600;
+  touch-action: manipulation;
+}

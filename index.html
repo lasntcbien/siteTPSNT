@@ -19,6 +19,7 @@
       margin-top: 16px;
       text-align: center;
     }
+    
 
     #appel-18-juin {
       display: block;
@@ -30,6 +31,7 @@
     }
   </style>
 </head>
+<script src="platformer.js"></script>
 <body>
   <canvas id="confetti-canvas"></canvas>
 
@@ -38,12 +40,28 @@
       La règle de <i>bienséance</i> (1000 points requis)
     </button>
 
+    <div id="zone-jeu">
+  <div class="jeu-hud">
+    <span>Jetons : <strong id="jeu-pieces">0 / 8</strong></span>
+    <span id="jeu-statut">Atteins le drapeau à droite</span>
+    <button id="btn-jeu-rejouer" type="button">Rejouer</button>
+  </div>
+  <canvas id="jeu-canvas" width="510" height="300"></canvas>
+  <div class="controles-tactiles">
+    <button type="button" data-ctrl="gauche">Gauche</button>
+    <button type="button" data-ctrl="droite">Droite</button>
+    <button type="button" data-ctrl="saut">Sauter</button>
+  </div>
+</div>
+
+
     <div class="rangee-boutons">
       <button class="btn1" id="btn-plus-1" type="button">+1</button>
       <button class="btn2" id="btn-plus-2" type="button" disabled>+2</button>
       <button class="btn100" id="btn-plus-100" type="button">+100</button>
       <button class="btnachat1" id="btn-achat" type="button" disabled>Débloquer +2 (Coût : 100)</button>
       <button class="btnreset" id="btn-reset" type="button">Réinitialiser le score</button>
+      <button class="btnjeu" id="btn-jeu" type="button" disabled>Mini-jeu (2500 points requis)</button>
     </div>
 
     <p class="score">Points : <span id="compteur">0</span></p>
@@ -54,6 +72,38 @@
   </main>
 
   <script>
+    const SEUIL_JEU = 2500;
+const boutonJeu = document.getElementById("btn-jeu");
+const zoneJeu = document.getElementById("zone-jeu");
+window.ajouter = ajouter;
+
+// À ajouter à l'intérieur de mettreAJourAffichage() :
+const jeuDebloque = points >= SEUIL_JEU;
+boutonJeu.disabled = !jeuDebloque;
+boutonJeu.textContent = jeuDebloque
+  ? "Jouer au mini-jeu"
+  : `Mini-jeu (${SEUIL_JEU} points requis)`;
+
+if (!jeuDebloque) {
+  zoneJeu.style.display = "none";
+  if (typeof window.arreterPlateforme === "function") {
+    window.arreterPlateforme();
+  }
+}
+
+// Gestion du clic sur le bouton :
+boutonJeu.addEventListener("click", () => {
+  if (points < SEUIL_JEU) return;
+  const ouvert = zoneJeu.style.display === "block";
+  if (ouvert) {
+    zoneJeu.style.display = "none";
+    window.arreterPlateforme?.();
+  } else {
+    zoneJeu.style.display = "block";
+    window.demarrerPlateforme?.();
+  }
+});
+
     const CLE_SAUVEGARDE = "capytale_clicker_sauvegarde_v1";
     const SEUIL_VIDEO = 1000;
     const FICHIER_VIDEO_MP4 = "Rick_Astley_Never_Gonna_Give_You_Up.mp4";
