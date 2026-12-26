@@ -178,6 +178,7 @@
     }
 
     if (joueur.y > HAUTEUR + 40) {
+      jouerCriChute();
       terminerPartie("perdu");
       return;
     }
