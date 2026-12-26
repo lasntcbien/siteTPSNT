@@ -333,6 +333,29 @@
     ctx.fillRect(joueur.x + 15, joueur.y + 8, 6, 6);
 
     ctx.restore();
+        if (etatPartie !== "en_cours") {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.62)";
+      ctx.fillRect(0, 0, LARGEUR, HAUTEUR);
+
+      const titre = etatPartie === "gagne"
+        ? "VICTOIRE !"
+        : `PERDU (Niveau ${indexNiveau + 1})`;
+      const sousTitre = etatPartie === "gagne"
+        ? `Temps final : ${formaterTemps(tempsEcouleMs)}`
+        : "Appuie sur Espace ou Rejouer";
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = etatPartie === "gagne" ? "#fde047" : "#fca5a5";
+      ctx.font = "bold 30px system-ui, sans-serif";
+      ctx.fillText(titre, LARGEUR / 2, HAUTEUR / 2 - 16);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "600 16px system-ui, sans-serif";
+      ctx.fillText(sousTitre, LARGEUR / 2, HAUTEUR / 2 + 20);
+      ctx.textAlign = "start";
+      ctx.textBaseline = "alphabetic";
+    }
   }
 
   function boucle() {
