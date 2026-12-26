@@ -28,10 +28,74 @@
 
   const LARGEUR = canvas.width;
   const HAUTEUR = canvas.height;
-  const LARGEUR_MONDE = 1750;
   const GRAVITE = 0.6;
   const VITESSE = 4.2;
   const FORCE_SAUT = -11.5;
+    const NIVEAUX = [
+    {
+      largeurMonde: 1750,
+      ciel: "#bae6fd",
+      colline: "#86efac",
+      bonus: 250,
+      plateformes: [
+        { x: 0, y: 260, w: 380, h: 40 },
+        { x: 440, y: 260, w: 300, h: 40 },
+        { x: 230, y: 190, w: 110, h: 18 },
+        { x: 520, y: 180, w: 120, h: 18 },
+        { x: 800, y: 220, w: 160, h: 80 },
+        { x: 1020, y: 260, w: 320, h: 40 },
+        { x: 1120, y: 175, w: 110, h: 18 },
+        { x: 1400, y: 260, w: 350, h: 40 }
+      ],
+      drapeau: { x: 1650, y: 140, w: 12, h: 120 },
+      pieces: [
+        { x: 270, y: 160 }, { x: 305, y: 160 },
+        { x: 565, y: 150 }, { x: 600, y: 150 },
+        { x: 880, y: 190 }, { x: 1160, y: 145 },
+        { x: 1195, y: 145 }, { x: 1480, y: 225 }
+      ],
+      ennemis: [
+        { x: 470, y: 236, w: 26, h: 24, vx: 1.5, minX: 445, maxX: 710 },
+        { x: 1060, y: 236, w: 26, h: 24, vx: 1.8, minX: 1025, maxX: 1310 }
+      ]
+    },
+    {
+      largeurMonde: 2100,
+      ciel: "#fed7aa",
+      colline: "#fb923c",
+      bonus: 500,
+      plateformes: [
+        { x: 0, y: 260, w: 260, h: 40 },
+        { x: 330, y: 225, w: 140, h: 18 },
+        { x: 540, y: 185, w: 150, h: 18 },
+        { x: 760, y: 245, w: 310, h: 55 },
+        { x: 870, y: 165, w: 100, h: 18 },
+        { x: 1140, y: 215, w: 130, h: 18 },
+        { x: 1340, y: 255, w: 320, h: 45 },
+        { x: 1450, y: 170, w: 110, h: 18 },
+        { x: 1730, y: 220, w: 120, h: 18 },
+        { x: 1900, y: 255, w: 200, h: 45 }
+      ],
+      drapeau: { x: 2010, y: 135, w: 12, h: 120 },
+      pieces: [
+        { x: 380, y: 195 }, { x: 420, y: 195 },
+        { x: 615, y: 155 }, { x: 920, y: 135 },
+        { x: 1205, y: 185 }, { x: 1485, y: 140 },
+        { x: 1525, y: 140 }, { x: 1790, y: 190 }
+      ],
+      ennemis: [
+        { x: 780, y: 221, w: 26, h: 24, vx: 2.1, minX: 765, maxX: 1040 },
+        { x: 1360, y: 231, w: 26, h: 24, vx: 2.2, minX: 1345, maxX: 1630 },
+        { x: 1465, y: 146, w: 26, h: 24, vx: 1.4, minX: 1452, maxX: 1532 }
+      ]
+    }
+  ];
+
+  let indexNiveau = 0;
+  let plateformes = NIVEAUX[0].plateformes;
+  let drapeau = NIVEAUX[0].drapeau;
+  let largeurMonde = NIVEAUX[0].largeurMonde;
+
 
   const touches = { gauche: false, droite: false, saut: false };
 
@@ -46,18 +110,8 @@
   let boucleActive = false;
   let idAnimation = null;
 
-  const plateformes = [
-    { x: 0, y: 260, w: 380, h: 40 },
-    { x: 440, y: 260, w: 300, h: 40 },
-    { x: 230, y: 190, w: 110, h: 18 },
-    { x: 520, y: 180, w: 120, h: 18 },
-    { x: 800, y: 220, w: 160, h: 80 },
-    { x: 1020, y: 260, w: 320, h: 40 },
-    { x: 1120, y: 175, w: 110, h: 18 },
-    { x: 1400, y: 260, w: 350, h: 40 }
-  ];
 
-  const drapeau = { x: 1650, y: 140, w: 12, h: 120 };
+
 
   function formaterTemps(ms) {
     const surMs = Math.max(0, Math.round(ms));
