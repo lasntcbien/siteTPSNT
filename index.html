@@ -74,6 +74,13 @@
         <span>Détruits : <strong id="tank-elims">0</strong></span>
         <button id="btn-tank-rejouer" type="button">Rejouer</button>
       </div>
+            <div class="barre-multi">
+        <input id="tank-code-salon" type="text" maxlength="8" placeholder="Code salon (ex: SNT1)">
+        <button id="btn-tank-multi" type="button" class="btncompte">Rejoindre PvP</button>
+        <button id="btn-tank-solo" type="button" hidden>Retour Solo</button>
+        <span id="tank-multi-statut">Mode Solo (IA)</span>
+      </div>
+
       <canvas id="tank-canvas" width="510" height="340"></canvas>
       <div class="tank-joysticks">
         <div id="tank-joy-move" class="tank-joy" aria-label="Joystick déplacement">
