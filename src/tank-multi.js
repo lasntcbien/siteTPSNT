@@ -27,14 +27,14 @@
     if (el) el.textContent = texte;
   }
 
-  function recalculerAdversaires() {
+    function recalculerAdversaires() {
     const maintenant = Date.now();
     const actifs = {};
     for (const [id, j] of Object.entries(joueursBruts)) {
       if (id === monId || !j) continue;
       if (maintenant - (j.maj || 0) > 10000) continue;
       if (j.vivant === false || (typeof j.pv === "number" && j.pv <= 0)) continue;
-      actifs[id] = j;
+      actifs[id] = { ...j, id };
     }
     adversaires = actifs;
     if (codeSalon) {
@@ -42,6 +42,7 @@
       majStatut(`Salon ${codeSalon} (${nbTotal} joueur${nbTotal > 1 ? "s" : ""})`);
     }
   }
+
 
   function traiterTirs(tirs, surTirDistant) {
     if (!tirs || typeof tirs !== "object") return;

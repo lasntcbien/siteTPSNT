@@ -39,11 +39,11 @@
   const VITESSE_JOUEUR = 2.2;
   const VITESSE_OBUS = 6.2;
   const COOLDOWN_TIR_JOUEUR = 9;
+  const COOLDOWN_TIR_MS = (COOLDOWN_TIR_JOUEUR * 1000) / 60;
   const DUREE_DECOMPTE_MS = 3000;
   const DUREE_BONUS_MS = 5000;
-  const FACTEUR_VITESSE_PVP_MOBILE = 0.85;
-  const DELAI_ARMEMENT_TIR_PVP_MS = 120;
-
+  const FACTEUR_VITESSE_PVP_MOBILE = 0.72;
+  const DELAI_ARMEMENT_TIR_PVP_MS = 180;
 
   const murs = [
     { x: 145, y: 80, w: 32, h: 75 },
@@ -71,6 +71,9 @@
   let actif = false;
   let idAnim = null;
   let debutAppuiTir = 0;
+  let dernierTickMs = 0;
+  let prochainTirMs = 0;
+  const pvEstimesAdv = new Map();
 
   function modeMultiActif() {
     return Boolean(window.TankMulti && window.TankMulti.estActif());
@@ -162,7 +165,6 @@
       afficherMessageTank(`Erreur d'envoi (${e.message})`);
     }
   }
-
   function chevaucheCercleRect(cx, cy, r, rect) {
     const px = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
     const py = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
@@ -183,7 +185,7 @@
     if (positionLibre(entite.x, ny, RAYON_CHAR)) entite.y = ny;
   }
 
-  function deplacerIaAvecContournement(e, angleCible) {
+  function deplacerIaAvecContournement(e, angleCible, dt) {
     const s = e.sensContournement || 1;
     const ecarts = [0, 0.6 * s, -0.6 * s, 1.15 * s, -1.15 * s, 1.65 * s, -1.65 * s, 2.2 * s, Math.PI];
     const porteeTest = RAYON_CHAR + 10;
@@ -201,14 +203,15 @@
 
     const ancienX = e.x;
     const ancienY = e.y;
-    const vx = Math.cos(angleChoisi) * e.vitesse;
-    const vy = Math.sin(angleChoisi) * e.vitesse;
+    const pas = e.vitesse * dt;
+    const vx = Math.cos(angleChoisi) * pas;
+    const vy = Math.sin(angleChoisi) * pas;
     deplacerChar(e, vx, vy);
     e.angleCorps = angleChoisi;
 
     const distanceParcourue = Math.hypot(e.x - ancienX, e.y - ancienY);
-    if (distanceParcourue < e.vitesse * 0.25) {
-      e.tempsBloque += 1;
+    if (distanceParcourue < pas * 0.25) {
+      e.tempsBloque += dt;
       if (e.tempsBloque >= 18) {
         e.sensContournement = -s;
         e.tempsBloque = 0;
@@ -217,6 +220,7 @@
       e.tempsBloque = 0;
     }
   }
+
   function majHud() {
     if (affichagePv) affichagePv.textContent = `${joueur.pv} / 3`;
     if (affichageVague) affichageVague.textContent = modeMultiActif() ? "PvP" : String(vague);
@@ -269,6 +273,11 @@
   }
 
   function reinitialiser() {
+    pvEstimesAdv.clear();
+    debutAppuiTir = 0;
+    dernierTickMs = 0;
+    prochainTirMs = 0;
+
     const pointsDepart = [
       { x: 75, y: H / 2 },
       { x: L - 75, y: H / 2 },
@@ -283,8 +292,7 @@
       y: spawn.y,
       pv: 3,
       angleCorps: 0,
-      angleCanon: 0,
-      cooldown: 0
+      angleCanon: 0
     };
     obus = [];
     elimines = 0;
@@ -311,7 +319,7 @@
     });
   }
 
-    function mettreAJour() {
+  function mettreAJour(dt) {
     if (etat !== "en_cours") return;
     const enMulti = modeMultiActif();
     const maintenant = performance.now();
@@ -331,8 +339,8 @@
         ? Math.min(facteurBrut, FACTEUR_VITESSE_PVP_MOBILE)
         : facteurBrut;
       const multVitesse = !enMulti && maintenant < finVitesse ? 2 : 1;
-      const vx = (mx / norme) * VITESSE_JOUEUR * facteur * multVitesse;
-      const vy = (my / norme) * VITESSE_JOUEUR * facteur * multVitesse;
+      const vx = (mx / norme) * VITESSE_JOUEUR * facteur * multVitesse * dt;
+      const vy = (my / norme) * VITESSE_JOUEUR * facteur * multVitesse * dt;
       deplacerChar(joueur, vx, vy);
       joueur.angleCorps = Math.atan2(vy, vx);
     }
@@ -365,13 +373,12 @@
       || joyAim.actif
       || (maintenant - debutAppuiTir >= DELAI_ARMEMENT_TIR_PVP_MS);
 
-    if (joueur.cooldown > 0) joueur.cooldown -= 1;
-    if (demandeTir && tirAutorise && joueur.cooldown <= 0) {
+    if (demandeTir && tirAutorise && maintenant >= prochainTirMs) {
       tirer(joueur, joueur.angleCanon, true);
       if (enMulti) {
         window.TankMulti.publierTir(joueur.x, joueur.y, joueur.angleCanon);
       }
-      joueur.cooldown = COOLDOWN_TIR_JOUEUR;
+      prochainTirMs = maintenant + COOLDOWN_TIR_MS;
     }
 
     if (!enMulti) {
@@ -382,10 +389,10 @@
         e.angleCanon = Math.atan2(dy, dx);
 
         if (dist > 115) {
-          deplacerIaAvecContournement(e, e.angleCanon);
+          deplacerIaAvecContournement(e, e.angleCanon, dt);
         }
 
-        e.cooldown -= 1;
+        e.cooldown -= dt;
         if (e.cooldown <= 0) {
           tirer(e, e.angleCanon + (Math.random() - 0.5) * 0.14, false);
           e.cooldown = Math.max(55, 110 - vague * 6);
@@ -394,21 +401,41 @@
     }
 
     const adversaires = enMulti ? window.TankMulti.lireAdversaires() : [];
+    if (enMulti) {
+      const idsActifs = new Set(adversaires.map((a) => a.id));
+      for (const id of pvEstimesAdv.keys()) {
+        if (!idsActifs.has(id)) pvEstimesAdv.delete(id);
+      }
+      for (const adv of adversaires) {
+        if (typeof adv.pv === "number") {
+          const connu = pvEstimesAdv.get(adv.id);
+          if (connu === undefined || adv.pv < connu) {
+            pvEstimesAdv.set(adv.id, adv.pv);
+          }
+        }
+      }
+    }
+
     const obusRestants = [];
     for (const b of obus) {
-      b.x += b.vx;
-      b.y += b.vy;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
       if (b.x < 8 || b.x > L - 8 || b.y < 8 || b.y > H - 8) continue;
       if (murs.some((m) => chevaucheCercleRect(b.x, b.y, 4, m))) continue;
 
       if (b.estJoueur) {
         if (enMulti) {
-          const toucheAdv = adversaires.some(
+          const advTouche = adversaires.find(
             (adv) => Math.hypot(b.x - adv.x, b.y - adv.y) < RAYON_CHAR + 4
           );
-          if (toucheAdv) {
-            elimines += 1;
-            majHud();
+          if (advTouche) {
+            const pvAvant = pvEstimesAdv.get(advTouche.id) ?? (advTouche.pv || 3);
+            const pvApres = Math.max(0, pvAvant - 1);
+            pvEstimesAdv.set(advTouche.id, pvApres);
+            if (pvAvant > 0 && pvApres === 0) {
+              elimines += 1;
+              majHud();
+            }
             continue;
           }
         } else {
@@ -563,15 +590,18 @@
       ctx.fillText("CHAR DÉTRUIT !", L / 2, H / 2 - 14);
       ctx.fillStyle = "#f8fafc";
       ctx.font = "600 15px system-ui, sans-serif";
-      ctx.fillText(`Touches : ${elimines} — Espace ou Rejouer`, L / 2, H / 2 + 18);
+      ctx.fillText(`Détruits : ${elimines} — Espace ou Rejouer`, L / 2, H / 2 + 18);
       ctx.textAlign = "start";
       ctx.textBaseline = "alphabetic";
     }
   }
 
-  function boucle() {
+  function boucle(horodatage = performance.now()) {
     if (!actif) return;
-    mettreAJour();
+    if (dernierTickMs === 0) dernierTickMs = horodatage;
+    const dt = Math.min(2, Math.max(0.25, (horodatage - dernierTickMs) / (1000 / 60)));
+    dernierTickMs = horodatage;
+    mettreAJour(dt);
     dessiner();
     idAnim = requestAnimationFrame(boucle);
   }
@@ -664,7 +694,7 @@
   brancherJoystick("tank-joy-move", "tank-pouce-move", joyMove, false);
   brancherJoystick("tank-joy-aim", "tank-pouce-aim", joyAim, true);
 
-    if (boutonMulti) {
+  if (boutonMulti) {
     boutonMulti.addEventListener("click", () => {
       if (!window.TankMulti || !inputCodeSalon) return;
       const code = window.TankMulti.demarrer(
@@ -689,7 +719,6 @@
       reinitialiser();
     });
   }
-
 
   if (boutonSolo) {
     boutonSolo.addEventListener("click", () => {
