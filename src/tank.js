@@ -647,7 +647,7 @@
   brancherJoystick("tank-joy-move", "tank-pouce-move", joyMove, false);
   brancherJoystick("tank-joy-aim", "tank-pouce-aim", joyAim, true);
 
-  if (boutonMulti) {
+    if (boutonMulti) {
     boutonMulti.addEventListener("click", () => {
       if (!window.TankMulti || !inputCodeSalon) return;
       const code = window.TankMulti.demarrer(
@@ -658,7 +658,8 @@
           y: joueur ? joueur.y : H / 2,
           angleCorps: joueur ? joueur.angleCorps : 0,
           angleCanon: joueur ? joueur.angleCanon : 0,
-          pv: joueur ? joueur.pv : 3
+          pv: joueur ? joueur.pv : 0,
+          vivant: etat === "en_cours"
         }),
         (t) => tirer(t, t.angle, false)
       );
@@ -671,6 +672,7 @@
       reinitialiser();
     });
   }
+
 
   if (boutonSolo) {
     boutonSolo.addEventListener("click", () => {
