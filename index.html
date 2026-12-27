@@ -7,7 +7,7 @@
   <script>
     const lienCss = document.createElement("link");
     lienCss.rel = "stylesheet";
-    lienCss.href = `style.css?v=${Date.now()}`;
+    lienCss.href = `src/style.css?v=${Date.now()}`;
     document.head.appendChild(lienCss);
   </script>
   <style>
@@ -90,7 +90,7 @@
     const CLE_SAUVEGARDE = "capytale_clicker_sauvegarde_v1";
     const SEUIL_VIDEO = 1000;
     const SEUIL_JEU = 2500;
-    const FICHIER_VIDEO_MP4 = "Rick_Astley_Never_Gonna_Give_You_Up.mp4";
+    const FICHIER_VIDEO_MP4 = "assets/Rick_Astley_Never_Gonna_Give_You_Up.mp4";
     let points = 0;
     let plus2Debloque = false;
     const affichage = document.getElementById("compteur");
@@ -255,7 +255,7 @@
       }
     }
 
-    const fichiers = ["part1.txt", "part2.txt", "part3.txt", "part4.txt", "part5.txt", "part6.txt", "part7.txt", "part8.txt"];
+    const fichiers = ["assets/part1.txt", "assets/part2.txt", "assets/part3.txt", "assets/part4.txt", "assets/part5.txt", "assets/part6.txt", "assets/part7.txt", "assets/part8.txt"];
 
     function testerChargementVideo(src) {
       return new Promise((resolve, reject) => {
@@ -317,12 +317,12 @@
   </script>
   <script>
     const scriptJeu = document.createElement("script");
-    scriptJeu.src = `platformer.js?v=${Date.now()}`;
+    scriptJeu.src = `src/platformer.js?v=${Date.now()}`;
     document.body.appendChild(scriptJeu);
   </script>
   <script>
     const scriptAuth = document.createElement("script");
-    scriptAuth.src = `auth.js?v=${Date.now()}`;
+    scriptAuth.src = `src/auth.js?v=${Date.now()}`;
     document.body.appendChild(scriptAuth);
   </script>
 </body>

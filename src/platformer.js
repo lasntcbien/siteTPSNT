@@ -23,7 +23,7 @@
     || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const RACINE_LEADERBOARD = EST_MOBILE ? "leaderboard_mobile" : "leaderboard_pc";
 
-  const sonChute = new Audio("Wilhelm_scream.mp3");
+  const sonChute = new Audio("assets/Wilhelm_scream.mp3");
   sonChute.preload = "auto";
 
   function jouerCriChute() {
