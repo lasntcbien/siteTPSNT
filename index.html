@@ -216,28 +216,45 @@
       } catch (e) {}
       mettreAJourAffichage();
     });
+        function fermerAutresPanneaux(garderOuvert) {
+      if (garderOuvert !== "plateforme") {
+        zoneJeu.style.display = "none";
+        if (typeof window.arreterPlateforme === "function") window.arreterPlateforme();
+      }
+      if (garderOuvert !== "tank") {
+        zoneTank.style.display = "none";
+        if (typeof window.arreterChars === "function") window.arreterChars();
+      }
+      if (garderOuvert !== "video") {
+        zoneVideo.style.display = "none";
+        videoAppel.pause();
+      }
+    }
+
     boutonJeu.addEventListener("click", () => {
       if (points < SEUIL_JEU) return;
       const ouvert = zoneJeu.style.display === "block";
       if (ouvert) {
-        zoneJeu.style.display = "none";
-        if (typeof window.arreterPlateforme === "function") window.arreterPlateforme();
+        fermerAutresPanneaux(null);
       } else {
+        fermerAutresPanneaux("plateforme");
         zoneJeu.style.display = "block";
         if (typeof window.demarrerPlateforme === "function") window.demarrerPlateforme();
       }
     });
+
     boutonTank.addEventListener("click", () => {
       if (points < SEUIL_TANK) return;
       const ouvert = zoneTank.style.display === "block";
       if (ouvert) {
-        zoneTank.style.display = "none";
-        if (typeof window.arreterChars === "function") window.arreterChars();
+        fermerAutresPanneaux(null);
       } else {
+        fermerAutresPanneaux("tank");
         zoneTank.style.display = "block";
         if (typeof window.demarrerChars === "function") window.demarrerChars();
       }
     });
+
     const canvas = document.getElementById("confetti-canvas");
     const ctx = canvas.getContext("2d");
     const colors = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ec4899"];
