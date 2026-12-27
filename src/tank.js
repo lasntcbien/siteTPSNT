@@ -116,7 +116,10 @@
   const L = canvas.width;
   const H = canvas.height;
   const RAYON_CHAR = 15;
-  const VITESSE_JOUEUR = 2.8;
+  const VITESSE_JOUEUR = 2.2;
+  const COOLDOWN_TIR_JOUEUR = 9;
+  const DUREE_DECOMPTE_MS = 3000;
+
   const VITESSE_OBUS = 6.2;
 
   const murs = [
@@ -138,6 +141,7 @@
   let vague = 1;
   let elimines = 0;
   let etat = "en_cours";
+  let finDecompteVague = 0;
   let actif = false;
   let idAnim = null;
 
@@ -168,6 +172,20 @@
   }
 
   function apparaitreVague(num) {
+        for (let i = 0; i < nb; i++) {
+      const c = coins[i % coins.length];
+      ennemis.push({
+        x: c.x,
+        y: c.y,
+        angleCorps: 0,
+        angleCanon: 0,
+        cooldown: 55 + i * 20,
+        vitesse: 0.85 + Math.min(num * 0.1, 0.55)
+      });
+    }
+    obus = [];
+    finDecompteVague = performance.now() + DUREE_DECOMPTE_MS;
+    majHud();
     vague = num;
     ennemis = [];
     const nb = Math.min(2 + num, 6);
@@ -219,7 +237,7 @@
   }
   function mettreAJour() {
     if (etat !== "en_cours") return;
-
+    if (performance.now() < finDecompteVague) return;
     let mx = joyMove.x;
     let my = joyMove.y;
     if (touches.gauche) mx -= 1;
@@ -245,7 +263,7 @@
     if (joueur.cooldown > 0) joueur.cooldown -= 1;
     if ((souris.appui || joyAim.actif) && joueur.cooldown <= 0) {
       tirer(joueur, joueur.angleCanon, true);
-      joueur.cooldown = 18;
+            joueur.cooldown = COOLDOWN_TIR_JOUEUR;
     }
 
     for (const e of ennemis) {
@@ -347,6 +365,22 @@
       ctx.beginPath();
       ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
       ctx.fill();
+    }
+        const restantMs = finDecompteVague - performance.now();
+    if (etat === "en_cours" && restantMs > 0) {
+      const chiffre = Math.ceil(restantMs / 1000);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
+      ctx.fillRect(0, 0, L, H);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "600 18px system-ui, sans-serif";
+      ctx.fillText(`Vague ${vague}`, L / 2, H / 2 - 28);
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 46px system-ui, sans-serif";
+      ctx.fillText(String(chiffre), L / 2, H / 2 + 16);
+      ctx.textAlign = "start";
+      ctx.textBaseline = "alphabetic";
     }
 
     if (etat === "perdu") {
