@@ -1,188 +1,224 @@
 (() => {
-  const URL_FIREBASE = [
-    "https://lasntcbien-default-rtdb",
-    "europe-west1",
-    "firebasedatabase",
-    "app"
+    const URL_PEERJS = [
+    "https://unpkg",
+    "com/peerjs@1.5.4/dist/peerjs.min.js"
   ].join(".");
 
+  function chargerPeerJS(quandPret) {
+    if (typeof window.Peer === "function") {
+      quandPret();
+      return;
+    }
+    let balise = document.getElementById("script-peerjs");
+    if (!balise) {
+      balise = document.createElement("script");
+      balise.id = "script-peerjs";
+      balise.src = URL_PEERJS;
+      document.head.appendChild(balise);
+    }
+    balise.addEventListener("load", quandPret, { once: true });
+    balise.addEventListener("error", () => {
+      majStatut("Impossible de charger PeerJS");
+    }, { once: true });
+  }
+  const PREFIXE_SALON = "cookie-tank-";
   const monId = "j_" + Math.random().toString(36).slice(2, 12);
+
+  let peer = null;
   let codeSalon = null;
+  let estHote = false;
+  let connVersHote = null;
+  const clientsHote = new Map();
   let timerEnvoi = null;
   let timerNettoyage = null;
-  let fluxSalon = null;
-  let dernierEnvoiMs = 0;
-  let derniereSignature = "";
-  let envoiEnCours = false;
-  let tirsVus = new Set();
-  let joueursBruts = {};
   let adversaires = {};
-
-  function baseSalon() {
-    return `${URL_FIREBASE}/salons_tank/${codeSalon}`;
-  }
 
   function majStatut(texte) {
     const el = document.getElementById("tank-multi-statut");
     if (el) el.textContent = texte;
   }
 
-    function recalculerAdversaires() {
-    const maintenant = Date.now();
-    const actifs = {};
-    for (const [id, j] of Object.entries(joueursBruts)) {
-      if (id === monId || !j) continue;
-      if (maintenant - (j.maj || 0) > 10000) continue;
-      if (j.vivant === false || (typeof j.pv === "number" && j.pv <= 0)) continue;
-      actifs[id] = { ...j, id };
+  function majCompteurSalon() {
+    if (!codeSalon) return;
+    const nb = Object.keys(adversaires).length + 1;
+    const role = estHote ? "hôte" : "client";
+    majStatut(`Salon ${codeSalon} (${nb} joueur${nb > 1 ? "s" : ""}, ${role})`);
+  }
+
+  function traiterMessage(msg, surTirDistant, idExpediteur) {
+    if (!msg || typeof msg !== "object" || msg.auteur === monId) return;
+
+    if (msg.type === "etat" && msg.etat) {
+      const e = msg.etat;
+      const mort = e.vivant === false || (typeof e.pv === "number" && e.pv <= 0);
+      if (mort) {
+        delete adversaires[msg.auteur];
+      } else {
+        adversaires[msg.auteur] = { ...e, id: msg.auteur, maj: Date.now() };
+      }
+      majCompteurSalon();
+    } else if (msg.type === "tir" && msg.tir) {
+      surTirDistant(msg.tir);
+    } else if (msg.type === "depart") {
+      delete adversaires[msg.auteur];
+      majCompteurSalon();
     }
-    adversaires = actifs;
-    if (codeSalon) {
-      const nbTotal = Object.keys(adversaires).length + 1;
-      majStatut(`Salon ${codeSalon} (${nbTotal} joueur${nbTotal > 1 ? "s" : ""})`);
+
+    if (estHote) {
+      for (const [peerId, conn] of clientsHote.entries()) {
+        if (peerId !== idExpediteur && conn.open) {
+          conn.send(msg);
+        }
+      }
     }
   }
 
-
-  function traiterTirs(tirs, surTirDistant) {
-    if (!tirs || typeof tirs !== "object") return;
-    const maintenant = Date.now();
-    for (const [idTir, t] of Object.entries(tirs)) {
-      if (!t || typeof t !== "object") continue;
-      if (maintenant - (t.maj || 0) > 3000) {
-        tirsVus.delete(idTir);
-        fetch(`${baseSalon()}/tirs/${idTir}.json`, { method: "DELETE" }).catch(() => {});
-        continue;
+  function diffuser(msg) {
+    if (estHote) {
+      for (const conn of clientsHote.values()) {
+        if (conn.open) conn.send(msg);
       }
-      if (tirsVus.has(idTir) || t.auteur === monId) continue;
-      tirsVus.add(idTir);
-      if (maintenant - (t.maj || 0) < 2500) {
-        surTirDistant(t);
-      }
+    } else if (connVersHote && connVersHote.open) {
+      connVersHote.send(msg);
     }
   }
 
-  function appliquerPatchSSE(chemin, valeur, surTirDistant) {
-    if (chemin === "/") {
-      joueursBruts = (valeur && valeur.joueurs) || {};
-      traiterTirs(valeur && valeur.tirs, surTirDistant);
-      recalculerAdversaires();
-      return;
-    }
-    const parts = chemin.split("/").filter(Boolean);
-    if (parts[0] === "joueurs" && parts[1]) {
-      if (valeur === null) delete joueursBruts[parts[1]];
-      else joueursBruts[parts[1]] = valeur;
-      recalculerAdversaires();
-    } else if (parts[0] === "tirs") {
-      if (parts.length === 1 && valeur) {
-        traiterTirs(valeur, surTirDistant);
-      } else if (parts[1]) {
-        if (valeur === null) tirsVus.delete(parts[1]);
-        else traiterTirs({ [parts[1]]: valeur }, surTirDistant);
+  function nettoyerAdversaires() {
+    const maintenant = Date.now();
+    let change = false;
+    for (const [id, adv] of Object.entries(adversaires)) {
+      if (maintenant - (adv.maj || 0) > 6000) {
+        delete adversaires[id];
+        change = true;
       }
     }
+    if (change) majCompteurSalon();
   }
 
   function arreter() {
+    if (codeSalon) {
+      diffuser({ type: "depart", auteur: monId });
+    }
     if (timerEnvoi) clearInterval(timerEnvoi);
     if (timerNettoyage) clearInterval(timerNettoyage);
-    if (fluxSalon) fluxSalon.close();
     timerEnvoi = null;
     timerNettoyage = null;
-    fluxSalon = null;
-    if (codeSalon) {
-      fetch(`${baseSalon()}/joueurs/${monId}.json`, { method: "DELETE" }).catch(() => {});
-    }
+    if (connVersHote) connVersHote.close();
+    connVersHote = null;
+    for (const conn of clientsHote.values()) conn.close();
+    clientsHote.clear();
+    if (peer) peer.destroy();
+    peer = null;
     codeSalon = null;
-    joueursBruts = {};
+    estHote = false;
     adversaires = {};
-    tirsVus = new Set();
-    derniereSignature = "";
-    dernierEnvoiMs = 0;
+  }
+
+  function lancerEnvoiPeriodique(lireEtatLocal) {
+    const envoyer = () => {
+      if (!codeSalon) return;
+      const b = lireEtatLocal();
+      diffuser({
+        type: "etat",
+        auteur: monId,
+        etat: {
+          pseudo: b.pseudo,
+          x: Math.round(b.x * 10) / 10,
+          y: Math.round(b.y * 10) / 10,
+          angleCorps: Math.round((b.angleCorps || 0) * 100) / 100,
+          angleCanon: Math.round((b.angleCanon || 0) * 100) / 100,
+          pv: b.pv,
+          vivant: Boolean(b.vivant)
+        }
+      });
+    };
+    envoyer();
+    timerEnvoi = setInterval(envoyer, 45);
+    timerNettoyage = setInterval(nettoyerAdversaires, 1000);
+  }
+
+  function ouvrirEnClient(code, lireEtatLocal, surTirDistant) {
+    estHote = false;
+    const p = new Peer();
+    peer = p;
+    p.on("open", () => {
+      if (peer !== p) return;
+      const conn = p.connect(PREFIXE_SALON + code, { reliable: false });
+      connVersHote = conn;
+      conn.on("open", () => {
+        if (peer !== p) return;
+        majCompteurSalon();
+        lancerEnvoiPeriodique(lireEtatLocal);
+      });
+      conn.on("data", (msg) => traiterMessage(msg, surTirDistant, conn.peer));
+      conn.on("close", () => {
+        if (peer === p) majStatut("Hôte déconnecté");
+      });
+    });
+    p.on("error", (err) => {
+      if (peer === p) majStatut(`Erreur P2P (${err.type})`);
+    });
   }
 
   function demarrer(codeBrut, lireEtatLocal, surTirDistant) {
     arreter();
     const code = String(codeBrut || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
     if (code.length < 3) return null;
+        if (typeof window.Peer !== "function") {
+      majStatut("Chargement de PeerJS...");
+      chargerPeerJS(() => {
+        if (codeSalon === code) demarrer(code, lireEtatLocal, surTirDistant);
+      });
+      return codeSalon;
+    }
+
     codeSalon = code;
+    estHote = true;
+    majStatut(`Connexion au salon ${code}...`);
 
-    const envoyerPosition = async (forcer = false) => {
-      if (!codeSalon || envoiEnCours) return;
-      const brut = lireEtatLocal();
-      const etat = {
-        pseudo: brut.pseudo,
-        x: Math.round(brut.x * 10) / 10,
-        y: Math.round(brut.y * 10) / 10,
-        angleCorps: Math.round((brut.angleCorps || 0) * 100) / 100,
-        angleCanon: Math.round((brut.angleCanon || 0) * 100) / 100,
-        pv: brut.pv,
-        vivant: Boolean(brut.vivant)
-      };
-      const signature = JSON.stringify(etat);
-      const maintenant = Date.now();
-      if (!forcer && signature === derniereSignature && maintenant - dernierEnvoiMs < 2500) {
-        return;
+    const p = new Peer(PREFIXE_SALON + code);
+    peer = p;
+
+    p.on("open", () => {
+      if (peer !== p) return;
+      majCompteurSalon();
+      lancerEnvoiPeriodique(lireEtatLocal);
+    });
+
+    p.on("connection", (conn) => {
+      if (peer !== p) return;
+      clientsHote.set(conn.peer, conn);
+      conn.on("data", (msg) => traiterMessage(msg, surTirDistant, conn.peer));
+      conn.on("close", () => {
+        clientsHote.delete(conn.peer);
+        majCompteurSalon();
+      });
+    });
+
+    p.on("error", (err) => {
+      if (peer !== p) return;
+      if (err.type === "unavailable-id") {
+        p.destroy();
+        ouvrirEnClient(code, lireEtatLocal, surTirDistant);
+      } else {
+        majStatut(`Erreur P2P (${err.type})`);
       }
-      envoiEnCours = true;
-      derniereSignature = signature;
-      dernierEnvoiMs = maintenant;
-      try {
-        const rep = await fetch(`${baseSalon()}/joueurs/${monId}.json`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...etat, maj: maintenant })
-        });
-        if (!rep.ok) majStatut(`Erreur écriture Firebase (HTTP ${rep.status})`);
-      } catch (e) {
-        majStatut(`Erreur réseau (${e.message})`);
-      } finally {
-        envoiEnCours = false;
-      }
-    };
-
-    fluxSalon = new EventSource(`${baseSalon()}.json`);
-    const onMessageSSE = (ev) => {
-      try {
-        const msg = JSON.parse(ev.data);
-        if (msg && typeof msg.path === "string") {
-          appliquerPatchSSE(msg.path, msg.data, surTirDistant);
-        }
-      } catch (e) {}
-    };
-    fluxSalon.addEventListener("put", onMessageSSE);
-    fluxSalon.addEventListener("patch", onMessageSSE);
-
-    envoyerPosition(true);
-    timerEnvoi = setInterval(() => envoyerPosition(false), 45);
-    timerNettoyage = setInterval(recalculerAdversaires, 1000);
+    });
 
     return codeSalon;
   }
 
   function publierTir(x, y, angle) {
     if (!codeSalon) return;
-    fetch(`${baseSalon()}/tirs.json`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        auteur: monId,
+    diffuser({
+      type: "tir",
+      auteur: monId,
+      tir: {
         x: Math.round(x * 10) / 10,
         y: Math.round(y * 10) / 10,
-        angle: Math.round(angle * 100) / 100,
-        maj: Date.now()
-      })
-    })
-      .then((rep) => (rep.ok ? rep.json() : null))
-      .then((res) => {
-        if (!res || !res.name || !codeSalon) return;
-        const urlCeTir = `${baseSalon()}/tirs/${res.name}.json`;
-        setTimeout(() => {
-          fetch(urlCeTir, { method: "DELETE" }).catch(() => {});
-        }, 3000);
-      })
-      .catch(() => {});
+        angle: Math.round(angle * 100) / 100
+      }
+    });
   }
 
   window.addEventListener("beforeunload", arreter);
