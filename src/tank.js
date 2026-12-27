@@ -41,6 +41,9 @@
   const COOLDOWN_TIR_JOUEUR = 9;
   const DUREE_DECOMPTE_MS = 3000;
   const DUREE_BONUS_MS = 5000;
+  const FACTEUR_VITESSE_PVP_MOBILE = 0.85;
+  const DELAI_ARMEMENT_TIR_PVP_MS = 120;
+
 
   const murs = [
     { x: 145, y: 80, w: 32, h: 75 },
@@ -67,6 +70,7 @@
   let finVitesse = 0;
   let actif = false;
   let idAnim = null;
+  let debutAppuiTir = 0;
 
   function modeMultiActif() {
     return Boolean(window.TankMulti && window.TankMulti.estActif());
@@ -307,10 +311,11 @@
     });
   }
 
-  function mettreAJour() {
+    function mettreAJour() {
     if (etat !== "en_cours") return;
     const enMulti = modeMultiActif();
-    if (!enMulti && performance.now() < finDecompteVague) return;
+    const maintenant = performance.now();
+    if (!enMulti && maintenant < finDecompteVague) return;
 
     let mx = joyMove.x;
     let my = joyMove.y;
@@ -321,8 +326,11 @@
 
     const norme = Math.hypot(mx, my);
     if (norme > 0.08) {
-      const facteur = Math.min(1, norme);
-      const multVitesse = !enMulti && performance.now() < finVitesse ? 2 : 1;
+      const facteurBrut = Math.min(1, norme);
+      const facteur = enMulti
+        ? Math.min(facteurBrut, FACTEUR_VITESSE_PVP_MOBILE)
+        : facteurBrut;
+      const multVitesse = !enMulti && maintenant < finVitesse ? 2 : 1;
       const vx = (mx / norme) * VITESSE_JOUEUR * facteur * multVitesse;
       const vy = (my / norme) * VITESSE_JOUEUR * facteur * multVitesse;
       deplacerChar(joueur, vx, vy);
@@ -330,7 +338,6 @@
     }
 
     if (!enMulti && bonusCarte && Math.hypot(joueur.x - bonusCarte.x, joueur.y - bonusCarte.y) < RAYON_CHAR + 12) {
-      const maintenant = performance.now();
       if (bonusCarte.type === "vie") {
         joueur.pv = Math.min(3, joueur.pv + 1);
         majHud();
@@ -348,8 +355,18 @@
       joueur.angleCanon = Math.atan2(souris.y - joueur.y, souris.x - joueur.x);
     }
 
+    const demandeTir = souris.appui || joyAim.actif;
+    if (demandeTir) {
+      if (debutAppuiTir === 0) debutAppuiTir = maintenant;
+    } else {
+      debutAppuiTir = 0;
+    }
+    const tirAutorise = !enMulti
+      || joyAim.actif
+      || (maintenant - debutAppuiTir >= DELAI_ARMEMENT_TIR_PVP_MS);
+
     if (joueur.cooldown > 0) joueur.cooldown -= 1;
-    if ((souris.appui || joyAim.actif) && joueur.cooldown <= 0) {
+    if (demandeTir && tirAutorise && joueur.cooldown <= 0) {
       tirer(joueur, joueur.angleCanon, true);
       if (enMulti) {
         window.TankMulti.publierTir(joueur.x, joueur.y, joueur.angleCanon);
