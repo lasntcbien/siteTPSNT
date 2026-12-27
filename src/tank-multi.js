@@ -87,6 +87,20 @@
               surTirDistant(t);
             }
           }
+        }        if (data && data.tirs) {
+          for (const [idTir, t] of Object.entries(data.tirs)) {
+            if (!t) continue;
+            if (maintenant - (t.maj || 0) > 3000) {
+              tirsVus.delete(idTir);
+              fetch(`${baseSalon()}/tirs/${idTir}.json`, { method: "DELETE" }).catch(() => {});
+              continue;
+            }
+            if (tirsVus.has(idTir) || t.auteur === monId) continue;
+            tirsVus.add(idTir);
+            if (maintenant - (t.maj || 0) < 2500) {
+              surTirDistant(t);
+            }
+          }
         }
       } catch (e) {
         majStatut(`Erreur réseau (${e.message})`);
@@ -101,13 +115,23 @@
     return codeSalon;
   }
 
-  function publierTir(x, y, angle) {
+    function publierTir(x, y, angle) {
     if (!codeSalon) return;
-    fetch(`${baseSalon()}/tirs.json`, {
+    const urlTirs = `${baseSalon()}/tirs.json`;
+    fetch(urlTirs, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ auteur: monId, x, y, angle, maj: Date.now() })
-    }).catch(() => {});
+    })
+      .then((rep) => (rep.ok ? rep.json() : null))
+      .then((res) => {
+        if (!res || !res.name || !codeSalon) return;
+        const urlCeTir = `${baseSalon()}/tirs/${res.name}.json`;
+        setTimeout(() => {
+          fetch(urlCeTir, { method: "DELETE" }).catch(() => {});
+        }, 3000);
+      })
+      .catch(() => {});
   }
 
   window.addEventListener("beforeunload", arreter);

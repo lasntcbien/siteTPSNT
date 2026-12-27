@@ -482,8 +482,12 @@
     }
   }
 
-  async function envoyerScore(numNiveau, ms) {
-    const pseudo = ((champPseudo && champPseudo.value.trim()) || "Anonyme").slice(0, 16);
+    async function envoyerScore(numNiveau, ms) {
+    if (!window.utilisateurConnecte) {
+      afficherMessageClassement("Connecte-toi à un compte pour enregistrer ton temps.");
+      return;
+    }
+    const pseudo = String(window.utilisateurConnecte).slice(0, 16);
     const tempsMs = Math.max(1000, Math.min(3600000, Math.round(ms)));
     try {
       const repLecture = await fetch(urlLeaderboard(numNiveau), { cache: "no-store" });

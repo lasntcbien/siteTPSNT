@@ -118,9 +118,13 @@
   }
 
   async function envoyerScoreTank(nbElims) {
+    if (!window.utilisateurConnecte) {
+      afficherMessageTank("Connecte-toi à un compte pour enregistrer ton score.");
+      return;
+    }
     const elims = Math.min(10000, Math.round(nbElims));
     if (elims < 1) return;
-    const pseudo = lirePseudoTank();
+    const pseudo = String(window.utilisateurConnecte).slice(0, 16);
     try {
       const repLecture = await fetch(`${URL_FIREBASE}/${NOM_LEADERBOARD_TANK}.json`, { cache: "no-store" });
       if (!repLecture.ok) throw new Error(`HTTP ${repLecture.status}`);
@@ -305,7 +309,8 @@
 
   function mettreAJour() {
     if (etat !== "en_cours") return;
-    if (!modeMultiActif() && performance.now() < finDecompteVague) return;
+    const enMulti = modeMultiActif();
+    if (!enMulti && performance.now() < finDecompteVague) return;
 
     let mx = joyMove.x;
     let my = joyMove.y;
@@ -317,14 +322,14 @@
     const norme = Math.hypot(mx, my);
     if (norme > 0.08) {
       const facteur = Math.min(1, norme);
-      const multVitesse = performance.now() < finVitesse ? 2 : 1;
+      const multVitesse = !enMulti && performance.now() < finVitesse ? 2 : 1;
       const vx = (mx / norme) * VITESSE_JOUEUR * facteur * multVitesse;
       const vy = (my / norme) * VITESSE_JOUEUR * facteur * multVitesse;
       deplacerChar(joueur, vx, vy);
       joueur.angleCorps = Math.atan2(vy, vx);
     }
 
-    if (bonusCarte && Math.hypot(joueur.x - bonusCarte.x, joueur.y - bonusCarte.y) < RAYON_CHAR + 12) {
+    if (!enMulti && bonusCarte && Math.hypot(joueur.x - bonusCarte.x, joueur.y - bonusCarte.y) < RAYON_CHAR + 12) {
       const maintenant = performance.now();
       if (bonusCarte.type === "vie") {
         joueur.pv = Math.min(3, joueur.pv + 1);
@@ -346,13 +351,13 @@
     if (joueur.cooldown > 0) joueur.cooldown -= 1;
     if ((souris.appui || joyAim.actif) && joueur.cooldown <= 0) {
       tirer(joueur, joueur.angleCanon, true);
-      if (modeMultiActif()) {
+      if (enMulti) {
         window.TankMulti.publierTir(joueur.x, joueur.y, joueur.angleCanon);
       }
       joueur.cooldown = COOLDOWN_TIR_JOUEUR;
     }
 
-    if (!modeMultiActif()) {
+    if (!enMulti) {
       for (const e of ennemis) {
         const dx = joueur.x - e.x;
         const dy = joueur.y - e.y;
@@ -371,7 +376,7 @@
       }
     }
 
-    const adversaires = modeMultiActif() ? window.TankMulti.lireAdversaires() : [];
+    const adversaires = enMulti ? window.TankMulti.lireAdversaires() : [];
     const obusRestants = [];
     for (const b of obus) {
       b.x += b.vx;
@@ -380,7 +385,7 @@
       if (murs.some((m) => chevaucheCercleRect(b.x, b.y, 4, m))) continue;
 
       if (b.estJoueur) {
-        if (modeMultiActif()) {
+        if (enMulti) {
           const toucheAdv = adversaires.some(
             (adv) => Math.hypot(b.x - adv.x, b.y - adv.y) < RAYON_CHAR + 4
           );
@@ -400,12 +405,12 @@
           }
         }
       } else if (Math.hypot(b.x - joueur.x, b.y - joueur.y) < RAYON_CHAR + 4) {
-        if (performance.now() >= finBouclier) {
+        if (enMulti || performance.now() >= finBouclier) {
           joueur.pv -= 1;
           majHud();
           if (joueur.pv <= 0) {
             etat = "perdu";
-            if (!modeMultiActif()) envoyerScoreTank(elimines);
+            if (!enMulti) envoyerScoreTank(elimines);
           }
         }
         continue;
@@ -414,7 +419,7 @@
     }
     obus = obusRestants;
 
-    if (!modeMultiActif() && etat === "en_cours" && ennemis.length === 0) {
+    if (!enMulti && etat === "en_cours" && ennemis.length === 0) {
       apparaitreVague(vague + 1);
     }
   }
@@ -442,6 +447,7 @@
   }
 
   function dessiner() {
+    const enMulti = modeMultiActif();
     ctx.fillStyle = "#d6c7a1";
     ctx.fillRect(0, 0, L, H);
     ctx.strokeStyle = "#57534e";
@@ -458,7 +464,7 @@
 
     for (const e of ennemis) dessinerChar(e, "#b91c1c", "#ef4444");
 
-    if (modeMultiActif()) {
+    if (enMulti) {
       for (const adv of window.TankMulti.lireAdversaires()) {
         dessinerChar(adv, "#7c3aed", "#a78bfa");
         ctx.textAlign = "center";
@@ -471,7 +477,7 @@
 
     dessinerChar(joueur, "#0f766e", "#14b8a6");
 
-    if (bonusCarte) {
+    if (!enMulti && bonusCarte) {
       const couleurs = { vie: "#16a34a", bouclier: "#2563eb", vitesse: "#eab308" };
       const symboles = { vie: "+", bouclier: "B", vitesse: "2x" };
       ctx.fillStyle = couleurs[bonusCarte.type];
@@ -491,14 +497,14 @@
     }
 
     const maintenant = performance.now();
-    if (maintenant < finBouclier) {
+    if (!enMulti && maintenant < finBouclier) {
       ctx.strokeStyle = "#38bdf8";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(joueur.x, joueur.y, RAYON_CHAR + 6, 0, Math.PI * 2);
       ctx.stroke();
     }
-    if (maintenant < finVitesse) {
+    if (!enMulti && maintenant < finVitesse) {
       ctx.strokeStyle = "#facc15";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -514,7 +520,7 @@
     }
 
     const restantMs = finDecompteVague - maintenant;
-    if (!modeMultiActif() && etat === "en_cours" && restantMs > 0) {
+    if (!enMulti && etat === "en_cours" && restantMs > 0) {
       const chiffre = Math.ceil(restantMs / 1000);
       ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
       ctx.fillRect(0, 0, L, H);
