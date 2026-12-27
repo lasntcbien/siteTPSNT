@@ -57,6 +57,10 @@
   let elimines = 0;
   let etat = "en_cours";
   let finDecompteVague = 0;
+  const DUREE_BONUS_MS = 5000;
+  let bonusCarte = null;
+  let finBouclier = 0;
+  let finVitesse = 0;
   let actif = false;
   let idAnim = null;
 
@@ -203,6 +207,21 @@
     if (affichageElims) affichageElims.textContent = String(elimines);
   }
 
+  function faireApparaitreBonus() {
+    const types = ["vie", "bouclier", "vitesse"];
+    const type = types[Math.floor(Math.random() * types.length)];
+    for (let essai = 0; essai < 40; essai++) {
+      const x = 36 + Math.random() * (L - 72);
+      const y = 36 + Math.random() * (H - 72);
+      if (positionLibre(x, y, 14) && Math.hypot(x - joueur.x, y - joueur.y) > 65) {
+        bonusCarte = { x, y, type };
+        return;
+      }
+    }
+    bonusCarte = { x: L / 2, y: H - 36, type };
+  }
+
+
   function apparaitreVague(num) {
     vague = num;
     ennemis = [];
@@ -230,6 +249,7 @@
     }
     obus = [];
     finDecompteVague = performance.now() + DUREE_DECOMPTE_MS;
+    faireApparaitreBonus();
     majHud();
   }
 
@@ -245,6 +265,10 @@
     obus = [];
     elimines = 0;
     etat = "en_cours";
+    bonusCarte = null;
+    finBouclier = 0;
+    finVitesse = 0;
+
     apparaitreVague(1);
   }
 
@@ -272,11 +296,27 @@
     const norme = Math.hypot(mx, my);
     if (norme > 0.08) {
       const facteur = Math.min(1, norme);
-      const vx = (mx / norme) * VITESSE_JOUEUR * facteur;
-      const vy = (my / norme) * VITESSE_JOUEUR * facteur;
+      const multVitesse = performance.now() < finVitesse ? 2 : 1;
+      const vx = (mx / norme) * VITESSE_JOUEUR * facteur * multVitesse;
+      const vy = (my / norme) * VITESSE_JOUEUR * facteur * multVitesse;
+
       deplacerChar(joueur, vx, vy);
       joueur.angleCorps = Math.atan2(vy, vx);
     }
+      
+    if (bonusCarte && Math.hypot(joueur.x - bonusCarte.x, joueur.y - bonusCarte.y) < RAYON_CHAR + 12) {
+      const maintenant = performance.now();
+      if (bonusCarte.type === "vie") {
+        joueur.pv = Math.min(3, joueur.pv + 1);
+        majHud();
+      } else if (bonusCarte.type === "bouclier") {
+        finBouclier = maintenant + DUREE_BONUS_MS;
+      } else if (bonusCarte.type === "vitesse") {
+        finVitesse = maintenant + DUREE_BONUS_MS;
+      }
+      bonusCarte = null;
+    }
+
 
     if (joyAim.actif) {
       joueur.angleCanon = Math.atan2(joyAim.y, joyAim.x);
@@ -307,7 +347,7 @@
       }
     }
 
-    const obusRestants = [];
+        const obusRestants = [];
     for (const b of obus) {
       b.x += b.vx;
       b.y += b.vy;
@@ -324,11 +364,13 @@
           continue;
         }
       } else if (Math.hypot(b.x - joueur.x, b.y - joueur.y) < RAYON_CHAR + 4) {
-        joueur.pv -= 1;
-        majHud();
-        if (joueur.pv <= 0) {
-          etat = "perdu";
-          envoyerScoreTank(elimines);
+        if (performance.now() >= finBouclier) {
+          joueur.pv -= 1;
+          majHud();
+          if (joueur.pv <= 0) {
+            etat = "perdu";
+            envoyerScoreTank(elimines);
+          }
         }
         continue;
       }
@@ -381,6 +423,41 @@
 
     for (const e of ennemis) dessinerChar(e, "#b91c1c", "#ef4444");
     dessinerChar(joueur, "#0f766e", "#14b8a6");
+        if (bonusCarte) {
+      const couleurs = { vie: "#16a34a", bouclier: "#2563eb", vitesse: "#eab308" };
+      const symboles = { vie: "+", bouclier: "B", vitesse: "2x" };
+      ctx.fillStyle = couleurs[bonusCarte.type];
+      ctx.beginPath();
+      ctx.arc(bonusCarte.x, bonusCarte.y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.fillText(symboles[bonusCarte.type], bonusCarte.x, bonusCarte.y + 0.5);
+      ctx.textAlign = "start";
+      ctx.textBaseline = "alphabetic";
+    }
+
+    const maintenant = performance.now();
+    if (maintenant < finBouclier) {
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(joueur.x, joueur.y, RAYON_CHAR + 6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (maintenant < finVitesse) {
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(joueur.x, joueur.y, RAYON_CHAR + 10, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
 
     for (const b of obus) {
       ctx.fillStyle = b.estJoueur ? "#facc15" : "#fb923c";
