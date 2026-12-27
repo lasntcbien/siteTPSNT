@@ -19,7 +19,7 @@
 <body>
   <canvas id="confetti-canvas"></canvas>
   <main class="boite-clicker">
-        <div class="barre-compte">
+    <div class="barre-compte">
       <button id="btn-ouvrir-connexion" class="btncompte" type="button">Connexion</button>
     </div>
     <button id="btn-salut" class="favorite styled" type="button" disabled>
@@ -32,6 +32,7 @@
       <button class="btnachat1" id="btn-achat" type="button" disabled>Débloquer +2 (Coût : 100)</button>
       <button class="btnreset" id="btn-reset" type="button">Réinitialiser le score</button>
       <button class="btnjeu" id="btn-jeu" type="button" disabled>Mini-jeu (2500 points requis)</button>
+      <button class="btntank" id="btn-tank" type="button" disabled>Chars (4000 points requis)</button>
     </div>
     <p class="score">Points : <span id="compteur">0</span></p>
     <div id="zone-video">
@@ -66,7 +67,24 @@
         </ol>
       </div>
     </div>
-        <div id="modale-connexion" class="modale-fond" hidden>
+    <div id="zone-tank">
+      <div class="jeu-hud">
+        <span>PV : <strong id="tank-pv">3 / 3</strong></span>
+        <span>Vague : <strong id="tank-vague">1</strong></span>
+        <span>Détruits : <strong id="tank-elims">0</strong></span>
+        <button id="btn-tank-rejouer" type="button">Rejouer</button>
+      </div>
+      <canvas id="tank-canvas" width="510" height="340"></canvas>
+      <div class="tank-joysticks">
+        <div id="tank-joy-move" class="tank-joy" aria-label="Joystick déplacement">
+          <div id="tank-pouce-move" class="tank-pouce"></div>
+        </div>
+        <div id="tank-joy-aim" class="tank-joy tank-joy-tir" aria-label="Joystick visée et tir">
+          <div id="tank-pouce-aim" class="tank-pouce tank-pouce-tir"></div>
+        </div>
+      </div>
+    </div>
+    <div id="modale-connexion" class="modale-fond" hidden>
       <div class="modale-boite" role="dialog" aria-modal="true" aria-labelledby="titre-modale">
         <button id="btn-fermer-modale" class="modale-fermer" type="button" aria-label="Fermer">×</button>
         <h3 id="titre-modale">Compte joueur</h3>
@@ -90,6 +108,7 @@
     const CLE_SAUVEGARDE = "capytale_clicker_sauvegarde_v1";
     const SEUIL_VIDEO = 1000;
     const SEUIL_JEU = 2500;
+    const SEUIL_TANK = 4000;
     const FICHIER_VIDEO_MP4 = "assets/Rick_Astley_Never_Gonna_Give_You_Up.mp4";
     let points = 0;
     let plus2Debloque = false;
@@ -99,9 +118,11 @@
     const boutonReset = document.getElementById("btn-reset");
     const boutonSalut = document.getElementById("btn-salut");
     const boutonJeu = document.getElementById("btn-jeu");
+    const boutonTank = document.getElementById("btn-tank");
     const zoneVideo = document.getElementById("zone-video");
     const videoAppel = document.getElementById("appel-18-juin");
     const zoneJeu = document.getElementById("zone-jeu");
+    const zoneTank = document.getElementById("zone-tank");
 
     function sauvegarderEtat() {
       const donnees = JSON.stringify({ points, plus2Debloque });
@@ -128,6 +149,7 @@
     function mettreAJourAffichage() {
       const videoDebloquee = points >= SEUIL_VIDEO;
       const jeuDebloque = points >= SEUIL_JEU;
+      const tankDebloque = points >= SEUIL_TANK;
       affichage.textContent = points;
       boutonPlus2.disabled = !plus2Debloque;
       boutonAchat.disabled = points < 100 || plus2Debloque;
@@ -146,6 +168,12 @@
       if (!jeuDebloque) {
         zoneJeu.style.display = "none";
         if (typeof window.arreterPlateforme === "function") window.arreterPlateforme();
+      }
+      boutonTank.disabled = !tankDebloque;
+      boutonTank.textContent = tankDebloque ? "Jouer aux chars" : `Chars (${SEUIL_TANK} points requis)`;
+      if (!tankDebloque) {
+        zoneTank.style.display = "none";
+        if (typeof window.arreterChars === "function") window.arreterChars();
       }
     }
 
@@ -190,6 +218,17 @@
       } else {
         zoneJeu.style.display = "block";
         if (typeof window.demarrerPlateforme === "function") window.demarrerPlateforme();
+      }
+    });
+    boutonTank.addEventListener("click", () => {
+      if (points < SEUIL_TANK) return;
+      const ouvert = zoneTank.style.display === "block";
+      if (ouvert) {
+        zoneTank.style.display = "none";
+        if (typeof window.arreterChars === "function") window.arreterChars();
+      } else {
+        zoneTank.style.display = "block";
+        if (typeof window.demarrerChars === "function") window.demarrerChars();
       }
     });
     const canvas = document.getElementById("confetti-canvas");
@@ -255,7 +294,16 @@
       }
     }
 
-    const fichiers = ["assets/part1.txt", "assets/part2.txt", "assets/part3.txt", "assets/part4.txt", "assets/part5.txt", "assets/part6.txt", "assets/part7.txt", "assets/part8.txt"];
+    const fichiers = [
+      "assets/part1.txt",
+      "assets/part2.txt",
+      "assets/part3.txt",
+      "assets/part4.txt",
+      "assets/part5.txt",
+      "assets/part6.txt",
+      "assets/part7.txt",
+      "assets/part8.txt"
+    ];
 
     function testerChargementVideo(src) {
       return new Promise((resolve, reject) => {
@@ -316,14 +364,12 @@
     });
   </script>
   <script>
-    const scriptJeu = document.createElement("script");
-    scriptJeu.src = `src/platformer.js?v=${Date.now()}`;
-    document.body.appendChild(scriptJeu);
-  </script>
-  <script>
-    const scriptAuth = document.createElement("script");
-    scriptAuth.src = `src/auth.js?v=${Date.now()}`;
-    document.body.appendChild(scriptAuth);
+    const horodatage = Date.now();
+    for (const chemin of ["src/platformer.js", "src/auth.js", "src/tank.js"]) {
+      const s = document.createElement("script");
+      s.src = `${chemin}?v=${horodatage}`;
+      document.body.appendChild(s);
+    }
   </script>
 </body>
 </html>

@@ -1,0 +1,375 @@
+(() => {
+  const canvas = document.getElementById("tank-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+
+  const affichagePv = document.getElementById("tank-pv");
+  const affichageVague = document.getElementById("tank-vague");
+  const affichageElims = document.getElementById("tank-elims");
+  const boutonRejouer = document.getElementById("btn-tank-rejouer");
+
+  const L = canvas.width;
+  const H = canvas.height;
+  const RAYON_CHAR = 15;
+  const VITESSE_JOUEUR = 2.8;
+  const VITESSE_OBUS = 6.2;
+
+  const murs = [
+    { x: 145, y: 80, w: 32, h: 75 },
+    { x: 333, y: 80, w: 32, h: 75 },
+    { x: 145, y: 185, w: 32, h: 75 },
+    { x: 333, y: 185, w: 32, h: 75 },
+    { x: 235, y: 145, w: 40, h: 50 }
+  ];
+
+  const touches = { haut: false, bas: false, gauche: false, droite: false };
+  const joyMove = { x: 0, y: 0, id: null };
+  const joyAim = { x: 0, y: 0, actif: false, id: null };
+  const souris = { x: L * 0.7, y: H * 0.5, appui: false };
+
+  let joueur;
+  let ennemis = [];
+  let obus = [];
+  let vague = 1;
+  let elimines = 0;
+  let etat = "en_cours";
+  let actif = false;
+  let idAnim = null;
+
+  function chevaucheCercleRect(cx, cy, r, rect) {
+    const px = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+    const py = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+    const dx = cx - px;
+    const dy = cy - py;
+    return dx * dx + dy * dy < r * r;
+  }
+
+  function positionLibre(x, y, r) {
+    if (x - r < 8 || x + r > L - 8 || y - r < 8 || y + r > H - 8) return false;
+    return !murs.some((m) => chevaucheCercleRect(x, y, r, m));
+  }
+
+  function deplacerChar(entite, dx, dy) {
+    const nx = entite.x + dx;
+    if (positionLibre(nx, entite.y, RAYON_CHAR)) entite.x = nx;
+    const ny = entite.y + dy;
+    if (positionLibre(entite.x, ny, RAYON_CHAR)) entite.y = ny;
+  }
+
+  function majHud() {
+    if (affichagePv) affichagePv.textContent = `${joueur.pv} / 3`;
+    if (affichageVague) affichageVague.textContent = String(vague);
+    if (affichageElims) affichageElims.textContent = String(elimines);
+  }
+
+  function apparaitreVague(num) {
+    vague = num;
+    ennemis = [];
+    const nb = Math.min(2 + num, 6);
+    const coins = [
+      { x: 42, y: 42 },
+      { x: L - 42, y: 42 },
+      { x: L - 42, y: H - 42 },
+      { x: 42, y: H - 42 },
+      { x: L / 2, y: 38 },
+      { x: L / 2, y: H - 38 }
+    ];
+    for (let i = 0; i < nb; i++) {
+      const c = coins[i % coins.length];
+      ennemis.push({
+        x: c.x,
+        y: c.y,
+        angleCorps: 0,
+        angleCanon: 0,
+        cooldown: 55 + i * 20,
+        vitesse: 1.05 + Math.min(num * 0.12, 0.7)
+      });
+    }
+    majHud();
+  }
+
+  function reinitialiser() {
+    joueur = {
+      x: 75,
+      y: H / 2,
+      pv: 3,
+      angleCorps: 0,
+      angleCanon: 0,
+      cooldown: 0
+    };
+    obus = [];
+    elimines = 0;
+    etat = "en_cours";
+    apparaitreVague(1);
+  }
+
+  function tirer(source, angle, estJoueur) {
+    obus.push({
+      x: source.x + Math.cos(angle) * (RAYON_CHAR + 7),
+      y: source.y + Math.sin(angle) * (RAYON_CHAR + 7),
+      vx: Math.cos(angle) * VITESSE_OBUS,
+      vy: Math.sin(angle) * VITESSE_OBUS,
+      estJoueur
+    });
+  }
+  function mettreAJour() {
+    if (etat !== "en_cours") return;
+
+    let mx = joyMove.x;
+    let my = joyMove.y;
+    if (touches.gauche) mx -= 1;
+    if (touches.droite) mx += 1;
+    if (touches.haut) my -= 1;
+    if (touches.bas) my += 1;
+
+    const norme = Math.hypot(mx, my);
+    if (norme > 0.08) {
+      const facteur = Math.min(1, norme);
+      const vx = (mx / norme) * VITESSE_JOUEUR * facteur;
+      const vy = (my / norme) * VITESSE_JOUEUR * facteur;
+      deplacerChar(joueur, vx, vy);
+      joueur.angleCorps = Math.atan2(vy, vx);
+    }
+
+    if (joyAim.actif) {
+      joueur.angleCanon = Math.atan2(joyAim.y, joyAim.x);
+    } else {
+      joueur.angleCanon = Math.atan2(souris.y - joueur.y, souris.x - joueur.x);
+    }
+
+    if (joueur.cooldown > 0) joueur.cooldown -= 1;
+    if ((souris.appui || joyAim.actif) && joueur.cooldown <= 0) {
+      tirer(joueur, joueur.angleCanon, true);
+      joueur.cooldown = 18;
+    }
+
+    for (const e of ennemis) {
+      const dx = joueur.x - e.x;
+      const dy = joueur.y - e.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      e.angleCanon = Math.atan2(dy, dx);
+
+      if (dist > 115) {
+        const vx = (dx / dist) * e.vitesse;
+        const vy = (dy / dist) * e.vitesse;
+        deplacerChar(e, vx, vy);
+        e.angleCorps = Math.atan2(vy, vx);
+      }
+
+      e.cooldown -= 1;
+      if (e.cooldown <= 0) {
+        tirer(e, e.angleCanon + (Math.random() - 0.5) * 0.14, false);
+        e.cooldown = Math.max(55, 110 - vague * 6);
+      }
+    }
+
+    const obusRestants = [];
+    for (const b of obus) {
+      b.x += b.vx;
+      b.y += b.vy;
+      if (b.x < 8 || b.x > L - 8 || b.y < 8 || b.y > H - 8) continue;
+      if (murs.some((m) => chevaucheCercleRect(b.x, b.y, 4, m))) continue;
+
+      if (b.estJoueur) {
+        const idx = ennemis.findIndex((e) => Math.hypot(b.x - e.x, b.y - e.y) < RAYON_CHAR + 4);
+        if (idx !== -1) {
+          ennemis.splice(idx, 1);
+          elimines += 1;
+          if (typeof window.ajouter === "function") window.ajouter(100);
+          majHud();
+          continue;
+        }
+      } else if (Math.hypot(b.x - joueur.x, b.y - joueur.y) < RAYON_CHAR + 4) {
+        joueur.pv -= 1;
+        majHud();
+        if (joueur.pv <= 0) etat = "perdu";
+        continue;
+      }
+      obusRestants.push(b);
+    }
+    obus = obusRestants;
+
+    if (etat === "en_cours" && ennemis.length === 0) {
+      apparaitreVague(vague + 1);
+    }
+  }
+
+  function dessinerChar(c, couleurCorps, couleurTourelle) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.angleCorps);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(-16, -15, 32, 6);
+    ctx.fillRect(-16, 9, 32, 6);
+    ctx.fillStyle = couleurCorps;
+    ctx.fillRect(-14, -10, 28, 20);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.angleCanon);
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(0, -3.5, 22, 7);
+    ctx.fillStyle = couleurTourelle;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function dessiner() {
+    ctx.fillStyle = "#d6c7a1";
+    ctx.fillRect(0, 0, L, H);
+    ctx.strokeStyle = "#57534e";
+    ctx.lineWidth = 16;
+    ctx.strokeRect(0, 0, L, H);
+
+    for (const m of murs) {
+      ctx.fillStyle = "#78716c";
+      ctx.fillRect(m.x, m.y, m.w, m.h);
+      ctx.strokeStyle = "#44403c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(m.x, m.y, m.w, m.h);
+    }
+
+    for (const e of ennemis) dessinerChar(e, "#b91c1c", "#ef4444");
+    dessinerChar(joueur, "#0f766e", "#14b8a6");
+
+    for (const b of obus) {
+      ctx.fillStyle = b.estJoueur ? "#facc15" : "#fb923c";
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (etat === "perdu") {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.65)";
+      ctx.fillRect(0, 0, L, H);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#fca5a5";
+      ctx.font = "bold 28px system-ui, sans-serif";
+      ctx.fillText("CHAR DÉTRUIT !", L / 2, H / 2 - 14);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "600 15px system-ui, sans-serif";
+      ctx.fillText(`Chars détruits : ${elimines} — Espace ou Rejouer`, L / 2, H / 2 + 18);
+      ctx.textAlign = "start";
+      ctx.textBaseline = "alphabetic";
+    }
+  }
+
+  function boucle() {
+    if (!actif) return;
+    mettreAJour();
+    dessiner();
+    idAnim = requestAnimationFrame(boucle);
+  }
+
+  function majClavier(e, appui) {
+    if (!actif) return;
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === "INPUT" || tag === "SELECT") return;
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+      e.preventDefault();
+    }
+    if (appui && !e.repeat && e.code === "Space" && etat === "perdu") {
+      reinitialiser();
+      return;
+    }
+    if (e.code === "KeyW" || e.code === "ArrowUp") touches.haut = appui;
+    if (e.code === "KeyS" || e.code === "ArrowDown") touches.bas = appui;
+    if (e.code === "KeyA" || e.code === "ArrowLeft") touches.gauche = appui;
+    if (e.code === "KeyD" || e.code === "ArrowRight") touches.droite = appui;
+    if (e.code === "Space") souris.appui = appui;
+  }
+
+  window.addEventListener("keydown", (e) => majClavier(e, true));
+  window.addEventListener("keyup", (e) => majClavier(e, false));
+
+  canvas.addEventListener("pointermove", (e) => {
+    const r = canvas.getBoundingClientRect();
+    souris.x = ((e.clientX - r.left) / r.width) * L;
+    souris.y = ((e.clientY - r.top) / r.height) * H;
+  });
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse") {
+      const r = canvas.getBoundingClientRect();
+      souris.x = ((e.clientX - r.left) / r.width) * L;
+      souris.y = ((e.clientY - r.top) / r.height) * H;
+      souris.appui = true;
+    }
+  });
+  window.addEventListener("pointerup", (e) => {
+    if (e.pointerType === "mouse") souris.appui = false;
+  });
+
+  function brancherJoystick(idZone, idPouce, etatJoy, modeVisee) {
+    const zone = document.getElementById(idZone);
+    const pouce = document.getElementById(idPouce);
+    if (!zone || !pouce) return;
+
+    const maj = (clientX, clientY) => {
+      const r = zone.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const maxR = r.width / 2 - 20;
+      const dx = clientX - cx;
+      const dy = clientY - cy;
+      const d = Math.hypot(dx, dy);
+      const ratio = d > maxR ? maxR / d : 1;
+      const ox = dx * ratio;
+      const oy = dy * ratio;
+      pouce.style.transform = `translate(calc(-50% + ${ox}px), calc(-50% + ${oy}px))`;
+      etatJoy.x = ox / maxR;
+      etatJoy.y = oy / maxR;
+      if (modeVisee) etatJoy.actif = Math.hypot(etatJoy.x, etatJoy.y) > 0.25;
+    };
+
+    const reset = () => {
+      etatJoy.id = null;
+      etatJoy.x = 0;
+      etatJoy.y = 0;
+      if (modeVisee) etatJoy.actif = false;
+      pouce.style.transform = "translate(-50%, -50%)";
+    };
+
+    zone.addEventListener("pointerdown", (e) => {
+      if (etatJoy.id !== null) return;
+      etatJoy.id = e.pointerId;
+      zone.setPointerCapture(e.pointerId);
+      maj(e.clientX, e.clientY);
+    });
+    zone.addEventListener("pointermove", (e) => {
+      if (e.pointerId === etatJoy.id) maj(e.clientX, e.clientY);
+    });
+    zone.addEventListener("pointerup", (e) => {
+      if (e.pointerId === etatJoy.id) reset();
+    });
+    zone.addEventListener("pointercancel", (e) => {
+      if (e.pointerId === etatJoy.id) reset();
+    });
+  }
+
+  brancherJoystick("tank-joy-move", "tank-pouce-move", joyMove, false);
+  brancherJoystick("tank-joy-aim", "tank-pouce-aim", joyAim, true);
+
+  if (boutonRejouer) boutonRejouer.addEventListener("click", reinitialiser);
+
+  window.demarrerChars = () => {
+    if (!actif) {
+      reinitialiser();
+      actif = true;
+      boucle();
+    }
+  };
+
+  window.arreterChars = () => {
+    actif = false;
+    touches.haut = false;
+    touches.bas = false;
+    touches.gauche = false;
+    touches.droite = false;
+    souris.appui = false;
+    if (idAnim !== null) cancelAnimationFrame(idAnim);
+  };
+})();
