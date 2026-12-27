@@ -7,6 +7,111 @@
   const affichageVague = document.getElementById("tank-vague");
   const affichageElims = document.getElementById("tank-elims");
   const boutonRejouer = document.getElementById("btn-tank-rejouer");
+    const titreTankLeaderboard = document.getElementById("titre-tank-leaderboard");
+  const listeTankLeaderboard = document.getElementById("liste-tank-leaderboard");
+
+  const URL_FIREBASE = [
+    "https://lasntcbien-default-rtdb",
+    "europe-west1",
+    "firebasedatabase",
+    "app"
+  ].join(".");
+  const CLE_PSEUDO = "capytale_clicker_pseudo_v1";
+  const EST_MOBILE = window.matchMedia("(pointer: coarse)").matches
+    || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const NOM_LEADERBOARD_TANK = EST_MOBILE
+    ? "leaderboard_tank_mobile"
+    : "leaderboard_tank_pc";
+
+  if (titreTankLeaderboard) {
+    titreTankLeaderboard.textContent = EST_MOBILE
+      ? "Top 10 Chars Téléphone (chars détruits)"
+      : "Top 10 Chars PC (chars détruits)";
+  }
+
+  function lirePseudoTank() {
+    if (window.utilisateurConnecte) return String(window.utilisateurConnecte).slice(0, 16);
+    const champ = document.getElementById("input-pseudo");
+    if (champ && champ.value.trim()) return champ.value.trim().slice(0, 16);
+    try {
+      const saved = localStorage.getItem(CLE_PSEUDO);
+      if (saved && saved.trim()) return saved.trim().slice(0, 16);
+    } catch (e) {}
+    return "Anonyme";
+  }
+
+  function afficherMessageTank(texte) {
+    if (!listeTankLeaderboard) return;
+    listeTankLeaderboard.textContent = "";
+    const li = document.createElement("li");
+    li.textContent = texte;
+    listeTankLeaderboard.appendChild(li);
+  }
+
+  async function chargerLeaderboardTank() {
+    if (!listeTankLeaderboard) return;
+    try {
+      const rep = await fetch(`${URL_FIREBASE}/${NOM_LEADERBOARD_TANK}.json`, { cache: "no-store" });
+      if (!rep.ok) throw new Error(`HTTP ${rep.status}`);
+      const donnees = await rep.json();
+      const scores = donnees
+        ? Object.values(donnees).filter((s) => s && typeof s.elims === "number")
+        : [];
+      scores.sort((a, b) => b.elims - a.elims);
+      const top10 = scores.slice(0, 10);
+      listeTankLeaderboard.textContent = "";
+      if (top10.length === 0) {
+        afficherMessageTank("Aucun score enregistré pour le moment.");
+        return;
+      }
+      for (const s of top10) {
+        const li = document.createElement("li");
+        li.textContent = `${String(s.pseudo || "Anonyme")} — ${s.elims} char(s)`;
+        listeTankLeaderboard.appendChild(li);
+      }
+    } catch (e) {
+      afficherMessageTank(`Classement indisponible (${e.message})`);
+    }
+  }
+
+  async function envoyerScoreTank(nbElims) {
+    const elims = Math.min(10000, Math.round(nbElims));
+    if (elims < 1) return;
+    const pseudo = lirePseudoTank();
+    try {
+      const repLecture = await fetch(`${URL_FIREBASE}/${NOM_LEADERBOARD_TANK}.json`, { cache: "no-store" });
+      if (!repLecture.ok) throw new Error(`HTTP ${repLecture.status}`);
+      const donnees = await repLecture.json();
+
+      const scores = donnees
+        ? Object.values(donnees)
+            .filter((s) => s && typeof s.elims === "number")
+            .map((s) => ({
+              pseudo: String(s.pseudo || "Anonyme").slice(0, 16),
+              elims: Math.max(1, Math.min(10000, Math.round(s.elims)))
+            }))
+        : [];
+
+      const top10 = [...scores, { pseudo, elims }]
+        .sort((a, b) => b.elims - a.elims)
+        .slice(0, 10);
+
+      const entreDansTop10 = top10.some((s) => s.pseudo === pseudo && s.elims === elims);
+      if (entreDansTop10) {
+        const repEcriture = await fetch(`${URL_FIREBASE}/${NOM_LEADERBOARD_TANK}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(top10)
+        });
+        if (!repEcriture.ok) throw new Error(`HTTP ${repEcriture.status}`);
+      }
+
+      await chargerLeaderboardTank();
+    } catch (e) {
+      afficherMessageTank(`Erreur d'envoi (${e.message})`);
+    }
+  }
+
 
   const L = canvas.width;
   const H = canvas.height;
@@ -182,7 +287,9 @@
       } else if (Math.hypot(b.x - joueur.x, b.y - joueur.y) < RAYON_CHAR + 4) {
         joueur.pv -= 1;
         majHud();
-        if (joueur.pv <= 0) etat = "perdu";
+        if (joueur.pv <= 0) 
+            etat = "perdu";
+            envoyerScoreTank(elimines);
         continue;
       }
       obusRestants.push(b);
