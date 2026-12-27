@@ -321,3 +321,61 @@ button:disabled {
   font-size: 0.85rem;
   color: #1e293b;
 }
+.btntank {
+  color: white;
+  background-color: #b45309;
+  text-shadow: 1px 1px 1px black;
+}
+
+#zone-tank {
+  display: none;
+  margin-top: 16px;
+}
+
+#tank-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 2px solid #57534e;
+  border-radius: 10px;
+  cursor: crosshair;
+}
+
+.tank-joysticks {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tank-joy {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background-color: #cbd5e1;
+  border: 2px solid #0f766e;
+  touch-action: none;
+}
+
+.tank-joy-tir {
+  border-color: #b91c1c;
+}
+
+.tank-pouce {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #0f766e;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.tank-pouce-tir {
+  background-color: #b91c1c;
+}
