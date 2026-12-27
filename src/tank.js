@@ -7,7 +7,7 @@
   const affichageVague = document.getElementById("tank-vague");
   const affichageElims = document.getElementById("tank-elims");
   const boutonRejouer = document.getElementById("btn-tank-rejouer");
-    const titreTankLeaderboard = document.getElementById("titre-tank-leaderboard");
+  const titreTankLeaderboard = document.getElementById("titre-tank-leaderboard");
   const listeTankLeaderboard = document.getElementById("liste-tank-leaderboard");
 
   const URL_FIREBASE = [
@@ -28,6 +28,37 @@
       ? "Top 10 Chars Téléphone (chars détruits)"
       : "Top 10 Chars PC (chars détruits)";
   }
+
+  const L = canvas.width;
+  const H = canvas.height;
+  const RAYON_CHAR = 15;
+  const VITESSE_JOUEUR = 2.2;
+  const VITESSE_OBUS = 6.2;
+  const COOLDOWN_TIR_JOUEUR = 9;
+  const DUREE_DECOMPTE_MS = 3000;
+
+  const murs = [
+    { x: 145, y: 80, w: 32, h: 75 },
+    { x: 333, y: 80, w: 32, h: 75 },
+    { x: 145, y: 185, w: 32, h: 75 },
+    { x: 333, y: 185, w: 32, h: 75 },
+    { x: 235, y: 145, w: 40, h: 50 }
+  ];
+
+  const touches = { haut: false, bas: false, gauche: false, droite: false };
+  const joyMove = { x: 0, y: 0, id: null };
+  const joyAim = { x: 0, y: 0, actif: false, id: null };
+  const souris = { x: L * 0.7, y: H * 0.5, appui: false };
+
+  let joueur;
+  let ennemis = [];
+  let obus = [];
+  let vague = 1;
+  let elimines = 0;
+  let etat = "en_cours";
+  let finDecompteVague = 0;
+  let actif = false;
+  let idAnim = null;
 
   function lirePseudoTank() {
     if (window.utilisateurConnecte) return String(window.utilisateurConnecte).slice(0, 16);
@@ -112,39 +143,6 @@
     }
   }
 
-
-  const L = canvas.width;
-  const H = canvas.height;
-  const RAYON_CHAR = 15;
-  const VITESSE_JOUEUR = 2.2;
-  const COOLDOWN_TIR_JOUEUR = 9;
-  const DUREE_DECOMPTE_MS = 3000;
-
-  const VITESSE_OBUS = 6.2;
-
-  const murs = [
-    { x: 145, y: 80, w: 32, h: 75 },
-    { x: 333, y: 80, w: 32, h: 75 },
-    { x: 145, y: 185, w: 32, h: 75 },
-    { x: 333, y: 185, w: 32, h: 75 },
-    { x: 235, y: 145, w: 40, h: 50 }
-  ];
-
-  const touches = { haut: false, bas: false, gauche: false, droite: false };
-  const joyMove = { x: 0, y: 0, id: null };
-  const joyAim = { x: 0, y: 0, actif: false, id: null };
-  const souris = { x: L * 0.7, y: H * 0.5, appui: false };
-
-  let joueur;
-  let ennemis = [];
-  let obus = [];
-  let vague = 1;
-  let elimines = 0;
-  let etat = "en_cours";
-  let finDecompteVague = 0;
-  let actif = false;
-  let idAnim = null;
-
   function chevaucheCercleRect(cx, cy, r, rect) {
     const px = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
     const py = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
@@ -165,6 +163,40 @@
     if (positionLibre(entite.x, ny, RAYON_CHAR)) entite.y = ny;
   }
 
+  function deplacerIaAvecContournement(e, angleCible) {
+    const s = e.sensContournement || 1;
+    const ecarts = [0, 0.6 * s, -0.6 * s, 1.15 * s, -1.15 * s, 1.65 * s, -1.65 * s, 2.2 * s, Math.PI];
+    const porteeTest = RAYON_CHAR + 10;
+
+    let angleChoisi = angleCible;
+    for (const ecart of ecarts) {
+      const testAngle = angleCible + ecart;
+      const tx = e.x + Math.cos(testAngle) * porteeTest;
+      const ty = e.y + Math.sin(testAngle) * porteeTest;
+      if (positionLibre(tx, ty, RAYON_CHAR)) {
+        angleChoisi = testAngle;
+        break;
+      }
+    }
+
+    const ancienX = e.x;
+    const ancienY = e.y;
+    const vx = Math.cos(angleChoisi) * e.vitesse;
+    const vy = Math.sin(angleChoisi) * e.vitesse;
+    deplacerChar(e, vx, vy);
+    e.angleCorps = angleChoisi;
+
+    const distanceParcourue = Math.hypot(e.x - ancienX, e.y - ancienY);
+    if (distanceParcourue < e.vitesse * 0.25) {
+      e.tempsBloque += 1;
+      if (e.tempsBloque >= 18) {
+        e.sensContournement = -s;
+        e.tempsBloque = 0;
+      }
+    } else {
+      e.tempsBloque = 0;
+    }
+  }
   function majHud() {
     if (affichagePv) affichagePv.textContent = `${joueur.pv} / 3`;
     if (affichageVague) affichageVague.textContent = String(vague);
@@ -172,20 +204,6 @@
   }
 
   function apparaitreVague(num) {
-        for (let i = 0; i < nb; i++) {
-      const c = coins[i % coins.length];
-      ennemis.push({
-        x: c.x,
-        y: c.y,
-        angleCorps: 0,
-        angleCanon: 0,
-        cooldown: 55 + i * 20,
-        vitesse: 0.85 + Math.min(num * 0.1, 0.55)
-      });
-    }
-    obus = [];
-    finDecompteVague = performance.now() + DUREE_DECOMPTE_MS;
-    majHud();
     vague = num;
     ennemis = [];
     const nb = Math.min(2 + num, 6);
@@ -205,9 +223,13 @@
         angleCorps: 0,
         angleCanon: 0,
         cooldown: 55 + i * 20,
-        vitesse: 1.05 + Math.min(num * 0.12, 0.7)
+        vitesse: 0.85 + Math.min(num * 0.1, 0.55),
+        sensContournement: i % 2 === 0 ? 1 : -1,
+        tempsBloque: 0
       });
     }
+    obus = [];
+    finDecompteVague = performance.now() + DUREE_DECOMPTE_MS;
     majHud();
   }
 
@@ -235,9 +257,11 @@
       estJoueur
     });
   }
+
   function mettreAJour() {
     if (etat !== "en_cours") return;
     if (performance.now() < finDecompteVague) return;
+
     let mx = joyMove.x;
     let my = joyMove.y;
     if (touches.gauche) mx -= 1;
@@ -263,7 +287,7 @@
     if (joueur.cooldown > 0) joueur.cooldown -= 1;
     if ((souris.appui || joyAim.actif) && joueur.cooldown <= 0) {
       tirer(joueur, joueur.angleCanon, true);
-            joueur.cooldown = COOLDOWN_TIR_JOUEUR;
+      joueur.cooldown = COOLDOWN_TIR_JOUEUR;
     }
 
     for (const e of ennemis) {
@@ -273,10 +297,7 @@
       e.angleCanon = Math.atan2(dy, dx);
 
       if (dist > 115) {
-        const vx = (dx / dist) * e.vitesse;
-        const vy = (dy / dist) * e.vitesse;
-        deplacerChar(e, vx, vy);
-        e.angleCorps = Math.atan2(vy, vx);
+        deplacerIaAvecContournement(e, e.angleCanon);
       }
 
       e.cooldown -= 1;
@@ -305,9 +326,10 @@
       } else if (Math.hypot(b.x - joueur.x, b.y - joueur.y) < RAYON_CHAR + 4) {
         joueur.pv -= 1;
         majHud();
-        if (joueur.pv <= 0) 
-            etat = "perdu";
-            envoyerScoreTank(elimines);
+        if (joueur.pv <= 0) {
+          etat = "perdu";
+          envoyerScoreTank(elimines);
+        }
         continue;
       }
       obusRestants.push(b);
@@ -366,7 +388,8 @@
       ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
       ctx.fill();
     }
-        const restantMs = finDecompteVague - performance.now();
+
+    const restantMs = finDecompteVague - performance.now();
     if (etat === "en_cours" && restantMs > 0) {
       const chiffre = Math.ceil(restantMs / 1000);
       ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
@@ -496,21 +519,21 @@
 
   if (boutonRejouer) boutonRejouer.addEventListener("click", reinitialiser);
 
-  window.demarrerChars = () => {
-    if (!actif) {
-      reinitialiser();
-      actif = true;
-      boucle();
-    }
-  };
-
-  window.arreterChars = () => {
-    actif = false;
-    touches.haut = false;
-    touches.bas = false;
-    touches.gauche = false;
-    touches.droite = false;
-    souris.appui = false;
-    if (idAnim !== null) cancelAnimationFrame(idAnim);
-  };
+window.demarrerChars = () => {
+chargerLeaderboardTank();
+if (!actif) {
+reinitialiser();
+actif = true;
+boucle();
+}
+};
+window.arreterChars = () => {
+actif = false;
+touches.haut = false;
+touches.bas = false;
+touches.gauche = false;
+touches.droite = false;
+souris.appui = false;
+if (idAnim !== null) cancelAnimationFrame(idAnim);
+};
 })();
