@@ -1,5 +1,10 @@
 (() => {
-  const URL_FIREBASE = "https://firebasedatabase.app";
+  const URL_FIREBASE = new Array(
+    "https://lasntcbien-default-rtdb",
+    "europe-west1",
+    "firebasedatabase",
+    "app"
+  ).join(".");
   const CLE_SESSION = "cookie_clicker_compte_connecte_v1";
   const CLE_PSEUDO = "cookie_clicker_pseudo_v1";
 

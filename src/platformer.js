@@ -148,7 +148,13 @@
   let actif = false;
   let idA = null;
 
-  const URL_FIREBASE = "https://firebasedatabase.app";
+  const URL_FIREBASE = new Array(
+    "https://lasntcbien-default-rtdb",
+    "europe-west1",
+    "firebasedatabase",
+    "app"
+  ).join(".");
+
   const CLE_PSEUDO = "cookie_clicker_pseudo_v1";
   const EST_MOBILE = window.matchMedia("(pointer: coarse)").matches
     || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -224,7 +230,7 @@
     }
   }
 
-  async function envoyerScore(n, dureeMs) {
+    async function envoyerScore(n, dureeMs) {
     const pseudo = lirePseudo();
     const tempsMs = Math.max(1000, Math.min(3600000, Math.round(dureeMs)));
     try {
@@ -233,28 +239,28 @@
       const data = await rep.json();
       const scores = data
         ? Object.values(data)
-.filter((s) => s && typeof s.tempsMs === "number")
-.map((s) => ({
-pseudo: String(s.pseudo || "Anonyme").slice(0, 16),
-tempsMs: Math.max(1000, Math.min(3600000, Math.round(s.tempsMs)))
-}))
-: [];
-scores.push({ pseudo, tempsMs });
-scores.sort((a, b) => a.tempsMs - b.tempsMs);
-const top10 = scores.slice(0, 10);
-if (top10.some((s) => s.pseudo === pseudo && s.tempsMs === tempsMs)) {
-const put = await fetch(urlLb(n), {
-method: "PUT",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify(top10)
-});
-if (!put.ok) throw new Error("HTTP " + put.status);
-}
-await chargerLb(n);
-} catch (e) {
-msgLb("Erreur d'envoi (" + e.message + ")");
-}
-}
+            .filter((s) => s && typeof s.tempsMs === "number")
+            .map((s) => ({
+              pseudo: String(s.pseudo || "Anonyme").slice(0, 16),
+              tempsMs: Math.max(1000, Math.min(3600000, Math.round(s.tempsMs)))
+            }))
+        : new Array();
+      scores.push({ pseudo, tempsMs });
+      scores.sort((a, b) => a.tempsMs - b.tempsMs);
+      const top10 = scores.slice(0, 10);
+      if (top10.some((s) => s.pseudo === pseudo && s.tempsMs === tempsMs)) {
+        const put = await fetch(urlLb(n), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(top10)
+        });
+        if (!put.ok) throw new Error("HTTP " + put.status);
+      }
+      await chargerLb(n);
+    } catch (e) {
+      msgLb("Erreur d'envoi (" + e.message + ")");
+    }
+  }
 const hud = () => {
 affPieces.textContent = pcs.filter((p) => p.prise).length + " / " + pcs.length;
 affTimer.textContent = fmt(ms);
