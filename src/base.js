@@ -19,9 +19,11 @@
   const btnPlus2 = el("btn-plus2");
   const btnAchat = el("btn-achat");
   const btnSalut = el("btn-salut");
+  const btnSnake = el("btn-snake");
   const btnJeu = el("btn-jeu");
   const btnTank = el("btn-tank");
   const zoneVideo = el("zone-video");
+  const zoneSnake = el("zone-snake");
   const zoneJeu = el("zone-jeu");
   const zoneTank = el("zone-tank");
   const videoEl = el("video-recompense");
@@ -42,6 +44,7 @@
       btnAchat.textContent = etat.plus2Debloque ? "+2 débloqué" : "Débloquer +2 (100)";
     }
     if (btnSalut) btnSalut.disabled = etat.points < 1000;
+    if (btnSnake) btnSnake.disabled = etat.points < 1500;
     if (btnJeu) btnJeu.disabled = etat.points < 2500;
     if (btnTank) btnTank.disabled = etat.points < 4000;
   };
@@ -56,6 +59,10 @@
     if (garder !== "video") {
       if (zoneVideo) zoneVideo.style.display = "none";
       if (videoEl) videoEl.pause();
+    }
+    if (garder !== "snake") {
+      if (zoneSnake) zoneSnake.style.display = "none";
+      if (typeof window.arreterSnake === "function") window.arreterSnake();
     }
     if (garder !== "jeu") {
       if (zoneJeu) zoneJeu.style.display = "none";
@@ -73,7 +80,7 @@
     const cx = c.getContext("2d");
     c.width = window.innerWidth;
     c.height = window.innerHeight;
-    const cols = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7"];
+    const cols = new Array("#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7");
     const grains = Array.from({ length: 80 }, () => ({
       x: Math.random() * c.width,
       y: -10 - Math.random() * 120,
@@ -119,6 +126,13 @@
       if (videoStatut) videoStatut.textContent = "Clique sur Lecture dans le lecteur vidéo.";
     });
   });
+  if (btnSnake) {
+    btnSnake.addEventListener("click", () => {
+      fermerAutres("snake");
+      if (zoneSnake) zoneSnake.style.display = "block";
+      if (typeof window.demarrerSnake === "function") window.demarrerSnake();
+    });
+  }
   btnJeu.addEventListener("click", () => {
     fermerAutres("jeu");
     zoneJeu.style.display = "block";
