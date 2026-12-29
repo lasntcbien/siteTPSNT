@@ -1,25 +1,20 @@
 (() => {
-  const URL_FIREBASE = [
-    "https://lasntcbien-default-rtdb",
-    "europe-west1",
-    "firebasedatabase",
-    "app"
-  ].join(".");
-  const CLE_SESSION = "capytale_compte_connecte_v1";
-  const CLE_PSEUDO = "capytale_clicker_pseudo_v1";
+  const URL_FIREBASE = "https://firebasedatabase.app";
+  const CLE_SESSION = "cookie_clicker_compte_connecte_v1";
+  const CLE_PSEUDO = "cookie_clicker_pseudo_v1";
 
   const boutonOuvrir = document.getElementById("btn-ouvrir-connexion");
   const modale = document.getElementById("modale-connexion");
   const boutonFermer = document.getElementById("btn-fermer-modale");
-  const form = document.getElementById("form-connexion");
   const inputNom = document.getElementById("auth-nom");
   const inputMdp = document.getElementById("auth-mdp");
+  const boutonConnecter = document.getElementById("btn-connecter");
   const boutonInscrire = document.getElementById("btn-inscrire");
   const boutonDeconnecter = document.getElementById("btn-deconnecter");
   const messageAuth = document.getElementById("auth-message");
   const champPseudoJeu = document.getElementById("input-pseudo");
 
-  if (!boutonOuvrir || !modale || !form) return;
+  if (!boutonOuvrir || !modale || !boutonConnecter) return;
 
   function enHexa(octets) {
     return Array.from(octets, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -32,7 +27,7 @@
   }
 
   async function hacherMotDePasse(mdp, sel) {
-    const donnees = new TextEncoder().encode(`${sel}:${mdp}`);
+    const donnees = new TextEncoder().encode(sel + ":" + mdp);
     const empreinte = await crypto.subtle.digest("SHA-256", donnees);
     return enHexa(new Uint8Array(empreinte));
   }
@@ -56,7 +51,7 @@
     } catch (e) {}
 
     window.utilisateurConnecte = pseudo || null;
-    boutonOuvrir.textContent = pseudo ? `Compte : ${pseudo}` : "Connexion";
+    boutonOuvrir.textContent = pseudo ? "Compte : " + pseudo : "Connexion";
     if (boutonDeconnecter) boutonDeconnecter.hidden = !pseudo;
 
     if (champPseudoJeu) {
@@ -83,6 +78,32 @@
     return { nom, cle: nom.toLowerCase(), mdp };
   }
 
+  async function connecterCompte() {
+    const saisie = validerChamps();
+    if (!saisie) return;
+    messageAuth.textContent = "Connexion en cours...";
+    try {
+      const rep = await fetch(URL_FIREBASE + "/comptes/" + saisie.cle + ".json", { cache: "no-store" });
+      if (!rep.ok) throw new Error("HTTP " + rep.status);
+      const compte = await rep.json();
+      if (!compte) {
+        messageAuth.textContent = "Compte introuvable. Clique sur Créer un compte.";
+        return;
+      }
+      const hashTest = await hacherMotDePasse(saisie.mdp, compte.sel);
+      if (hashTest !== compte.hash) {
+        messageAuth.textContent = "Mot de passe incorrect.";
+        return;
+      }
+      appliquerSession(compte.pseudo);
+      inputMdp.value = "";
+      messageAuth.textContent = "Connecté en tant que " + compte.pseudo + ".";
+      modale.hidden = true;
+    } catch (err) {
+      messageAuth.textContent = "Erreur réseau (" + err.message + ")";
+    }
+  }
+
   boutonOuvrir.addEventListener("click", () => {
     messageAuth.textContent = "";
     modale.hidden = false;
@@ -97,58 +118,42 @@
     if (e.target === modale) modale.hidden = true;
   });
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const saisie = validerChamps();
-    if (!saisie) return;
-    messageAuth.textContent = "Connexion en cours...";
-    try {
-      const rep = await fetch(`${URL_FIREBASE}/comptes/${saisie.cle}.json`, { cache: "no-store" });
-      if (!rep.ok) throw new Error(`HTTP ${rep.status}`);
-      const compte = await rep.json();
-      if (!compte) {
-        messageAuth.textContent = "Compte introuvable. Clique sur Créer un compte.";
-        return;
-      }
-      const hashTest = await hacherMotDePasse(saisie.mdp, compte.sel);
-      if (hashTest !== compte.hash) {
-        messageAuth.textContent = "Mot de passe incorrect.";
-        return;
-      }
-      appliquerSession(compte.pseudo);
-      inputMdp.value = "";
-      messageAuth.textContent = `Connecté en tant que ${compte.pseudo}.`;
-      modale.hidden = true;
-    } catch (err) {
-      messageAuth.textContent = `Erreur réseau (${err.message})`;
+  boutonConnecter.addEventListener("click", connecterCompte);
+
+  const surEntree = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      connecterCompte();
     }
-  });
+  };
+  inputNom.addEventListener("keydown", surEntree);
+  inputMdp.addEventListener("keydown", surEntree);
 
   boutonInscrire.addEventListener("click", async () => {
     const saisie = validerChamps();
     if (!saisie) return;
     messageAuth.textContent = "Création du compte...";
     try {
-      const verif = await fetch(`${URL_FIREBASE}/comptes/${saisie.cle}.json`, { cache: "no-store" });
-      if (!verif.ok) throw new Error(`HTTP ${verif.status}`);
+      const verif = await fetch(URL_FIREBASE + "/comptes/" + saisie.cle + ".json", { cache: "no-store" });
+      if (!verif.ok) throw new Error("HTTP " + verif.status);
       if (await verif.json()) {
         messageAuth.textContent = "Ce nom est déjà pris.";
         return;
       }
       const sel = genererSel();
       const hash = await hacherMotDePasse(saisie.mdp, sel);
-      const creation = await fetch(`${URL_FIREBASE}/comptes/${saisie.cle}.json`, {
+      const creation = await fetch(URL_FIREBASE + "/comptes/" + saisie.cle + ".json", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pseudo: saisie.nom, sel, hash })
       });
-      if (!creation.ok) throw new Error(`HTTP ${creation.status}`);
+      if (!creation.ok) throw new Error("HTTP " + creation.status);
       appliquerSession(saisie.nom);
       inputMdp.value = "";
-      messageAuth.textContent = `Compte ${saisie.nom} créé !`;
+      messageAuth.textContent = "Compte " + saisie.nom + " créé !";
       modale.hidden = true;
     } catch (err) {
-      messageAuth.textContent = `Erreur création (${err.message})`;
+      messageAuth.textContent = "Erreur création (" + err.message + ")";
     }
   });
 

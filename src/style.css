@@ -6,7 +6,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-image: url("code_site/assets/fond.jpg");
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  background-image: url("assets/fond.jpg");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -19,10 +20,36 @@ body {
   padding: 24px;
   box-sizing: border-box;
   text-align: center;
-  background-color: rgb(255 255 255 / 0.88);
+  background-color: rgb(255 255 255 / 0.9);
   border: 2px solid rgb(0 0 0 / 0.15);
   border-radius: 16px;
   box-shadow: 0 12px 30px rgb(0 0 0 / 0.25);
+}
+
+.barre-compte {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.btncompte {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background-color: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btninscrire {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background-color: #16a34a;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .rangee-boutons {
@@ -42,6 +69,7 @@ body {
   border: 0;
   border-radius: 8px;
   font-size: 0.95rem;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -51,86 +79,50 @@ body {
   font-weight: 700;
 }
 
-.styled {
-  border: 0;
-  line-height: 2.5;
-  padding: 0 20px;
-  font-size: 1rem;
-  text-align: center;
-  color: white;
-  text-shadow: 1px 1px 1px black;
-  border-radius: 10px;
-  background-color: tomato;
-  background-image: linear-gradient(
-    to top left,
-    rgb(0 0 0 / 0.2),
-    rgb(0 0 0 / 0.2) 30%,
-    transparent
-  );
-  box-shadow:
-    inset 2px 2px 3px rgb(255 255 255 / 0.6),
-    inset -2px -2px 3px rgb(0 0 0 / 0.6);
-  cursor: pointer;
-}
-
-.styled:hover:not(:disabled) {
-  background-color: red;
-}
-
-.styled:active:not(:disabled) {
-  box-shadow:
-    inset -2px -2px 3px rgb(255 255 255 / 0.6),
-    inset 2px 2px 3px rgb(0 0 0 / 0.6);
-}
-
-.btn1 {
-  color: white;
-  background-color: tomato;
-  text-shadow: 1px 1px 1px black;
-}
-
-.btn2,
-.btnachat1 {
-  color: white;
-  background-color: yellow;
-  text-shadow: 1px 1px 1px black;
-}
-
-.btn100 {
-  color: white;
-  background-color: gold;
-  text-shadow: 1px 1px 1px black;
-}
-
-.btnreset {
-  color: white;
-  background-color: crimson;
-  text-shadow: 1px 1px 1px black;
-}
-
-.btnjeu {
-  color: white;
-  background-color: #0f766e;
-  text-shadow: 1px 1px 1px black;
-}
+.btn1 { color: #fff; background-color: tomato; text-shadow: 1px 1px 1px #000; }
+.btn2, .btnachat1 { color: #fff; background-color: #eab308; text-shadow: 1px 1px 1px #000; }
+.btn100 { color: #fff; background-color: #d97706; text-shadow: 1px 1px 1px #000; }
+.btnreset { color: #fff; background-color: crimson; text-shadow: 1px 1px 1px #000; }
+.btnjeu { color: #fff; background-color: #0f766e; text-shadow: 1px 1px 1px #000; }
+.btntank { color: #fff; background-color: #b45309; text-shadow: 1px 1px 1px #000; }
 
 button:disabled {
   background-color: #9ca3af;
-  background-image: none;
   color: #e5e7eb;
   opacity: 0.75;
   cursor: not-allowed;
 }
 
 .btnachat1.achete {
-  background-color: yellow;
-  color: white;
+  background-color: #eab308;
+  color: #fff;
   opacity: 1;
 }
 
-#zone-jeu {
+#zone-video, #zone-jeu, #zone-tank {
   display: none;
   margin-top: 16px;
+}
+
+#video-recompense {
+  width: 100%;
+  border-radius: 10px;
+  background: #000;
+}
+
+#video-statut {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: #334155;
+}
+
+#confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 40;
 }
 
 .jeu-hud {
@@ -151,7 +143,16 @@ button:disabled {
   border-radius: 10px;
 }
 
-.controles-tactiles {
+#tank-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 2px solid #57534e;
+  border-radius: 10px;
+  cursor: crosshair;
+}
+
+.controles-tactiles, .tank-joysticks {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -179,7 +180,6 @@ button:disabled {
   height: 44px;
   border-radius: 50%;
   background-color: #0f766e;
-  box-shadow: 0 3px 8px rgb(0 0 0 / 0.25);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -191,15 +191,79 @@ button:disabled {
   border: 0;
   border-radius: 999px;
   background-color: #0f766e;
-  color: white;
+  color: #fff;
   font-size: 1rem;
   font-weight: 700;
   touch-action: none;
 }
 
-.btn-saut-mobile:active {
-  background-color: #115e59;
-  transform: scale(0.96);
+.tank-joy {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background-color: #cbd5e1;
+  border: 2px solid #0f766e;
+  touch-action: none;
+}
+
+.tank-joy-tir {
+  border-color: #b91c1c;
+}
+
+.tank-pouce {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #0f766e;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.tank-pouce-tir {
+  background-color: #b91c1c;
+}
+
+#tank-code-salon {
+  width: 135px;
+  padding: 6px 8px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+}
+
+#btn-tank-multi {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background-color: #7c3aed;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#btn-tank-solo {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background-color: #475569;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#btn-tank-solo[hidden] {
+  display: none;
+}
+
+#tank-multi-statut {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #334155;
 }
 
 .classement {
@@ -224,31 +288,6 @@ button:disabled {
 .classement ol {
   margin: 0;
   padding-left: 20px;
-}
-.barre-compte {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 10px;
-}
-
-.btncompte {
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 8px;
-  background-color: #2563eb;
-  color: white;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.btninscrire {
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 8px;
-  background-color: #16a34a;
-  color: white;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .modale-fond {
@@ -320,62 +359,4 @@ button:disabled {
   margin: 10px 0 0;
   font-size: 0.85rem;
   color: #1e293b;
-}
-.btntank {
-  color: white;
-  background-color: #b45309;
-  text-shadow: 1px 1px 1px black;
-}
-
-#zone-tank {
-  display: none;
-  margin-top: 16px;
-}
-
-#tank-canvas {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 2px solid #57534e;
-  border-radius: 10px;
-  cursor: crosshair;
-}
-
-.tank-joysticks {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 12px;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.tank-joy {
-  position: relative;
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  background-color: #cbd5e1;
-  border: 2px solid #0f766e;
-  touch-action: none;
-}
-
-.tank-joy-tir {
-  border-color: #b91c1c;
-}
-
-.tank-pouce {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background-color: #0f766e;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-
-.tank-pouce-tir {
-  background-color: #b91c1c;
 }

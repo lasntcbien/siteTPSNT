@@ -4,17 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cookie bienséance</title>
-  <script>
-    const lienCss = document.createElement("link");
-    lienCss.rel = "stylesheet";
-    lienCss.href = `src/style.css?v=${Date.now()}`;
-    document.head.appendChild(lienCss);
-  </script>
-  <style>
-    #confetti-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-    #zone-video { display: none; margin-top: 16px; text-align: center; }
-    #appel-18-juin { display: block; width: 100%; max-width: 480px; margin: 0 auto; border-radius: 10px; background: #000; }
-  </style>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -22,386 +12,115 @@
     <div class="barre-compte">
       <button id="btn-ouvrir-connexion" class="btncompte" type="button">Connexion</button>
     </div>
-    <button id="btn-salut" class="favorite styled" type="button" disabled>
-      La règle de <i>bienséance</i> (1000 points requis)
-    </button>
+    <h1>Cookie bienséance</h1>
     <div class="rangee-boutons">
-      <button class="btn1" id="btn-plus-1" type="button">+1</button>
-      <button class="btn2" id="btn-plus-2" type="button" disabled>+2</button>
-      <button class="btn100" id="btn-plus-100" type="button">+100</button>
-      <button class="btnachat1" id="btn-achat" type="button" disabled>Débloquer +2 (Coût : 100)</button>
-      <button class="btnreset" id="btn-reset" type="button">Réinitialiser le score</button>
-      <button class="btnjeu" id="btn-jeu" type="button" disabled>Mini-jeu (2500 points requis)</button>
-      <button class="btntank" id="btn-tank" type="button" disabled>Chars (4000 points requis)</button>
+      <button id="btn-plus1" class="btn1" type="button">+1</button>
+      <button id="btn-plus2" class="btn2" type="button" disabled>+2</button>
+      <button id="btn-achat" class="btnachat1" type="button">Débloquer +2 (100)</button>
+      <button id="btn-plus100" class="btn100" type="button">+100</button>
+      <button id="btn-reset" class="btnreset" type="button">Réinitialiser le score</button>
     </div>
-    <p class="score">Points : <span id="compteur">0</span></p>
-    <div id="zone-video">
-      <video id="appel-18-juin" controls loop playsinline></video>
+    <p class="score">Score : <span id="score-val">0</span></p>
+    <div class="rangee-boutons">
+      <button id="btn-salut" class="btn1" type="button" disabled>Vidéo (1000)</button>
+      <button id="btn-jeu" class="btnjeu" type="button" disabled>Plateforme (2500)</button>
+      <button id="btn-tank" class="btntank" type="button" disabled>Chars (4000)</button>
     </div>
-    <div id="zone-jeu">
+
+    <section id="zone-video">
+      <video id="video-recompense" src="assets/Rick_Astley_Never_Gonna_Give_You_Up.mp4" controls playsinline preload="metadata"></video>
+      <p id="video-statut"></p>
+    </section>
+
+    <section id="zone-jeu">
       <div class="jeu-hud">
-        <span>Cookies : <strong id="jeu-pieces">0 / 8</strong></span>
-        <span>Temps : <strong id="jeu-timer">00:00.0</strong></span>
-        <span id="jeu-statut">Niveau 1 / 4</span>
-        <select id="select-niveau" aria-label="Choisir le niveau">
-          <option value="0">Niveau 1</option>
-          <option value="1">Niveau 2</option>
-          <option value="2">Niveau 3 (Nuit)</option>
-          <option value="3">Niveau 4 (Ascension)</option>
+        <select id="select-niveau">
+          <option value="0">Niveau 1 (+250)</option>
+          <option value="1">Niveau 2 (+500)</option>
+          <option value="2">Niveau 3 Nuit (+750)</option>
+          <option value="3">Niveau 4 Ascension (+1000)</option>
+          <option value="4">Niveau 5 Marathon (+1500)</option>
         </select>
+        <span>Cookies : <strong id="jeu-pieces">0 / 0</strong></span>
+        <span>Temps : <strong id="jeu-timer">00:00.0</strong></span>
         <button id="btn-jeu-rejouer" type="button">Rejouer</button>
       </div>
+      <div id="jeu-statut">Niveau 1 / 5</div>
       <canvas id="jeu-canvas" width="510" height="300"></canvas>
       <div class="controles-tactiles">
-        <div id="joystick-zone" class="joystick-zone" aria-label="Joystick gauche droite">
+        <div id="joystick-zone" class="joystick-zone">
           <div id="joystick-pouce" class="joystick-pouce"></div>
         </div>
-        <button id="btn-saut-mobile" class="btn-saut-mobile" type="button">Sauter</button>
+        <button id="btn-saut-mobile" class="btn-saut-mobile" type="button">Saut</button>
       </div>
       <div class="classement">
-        <label for="input-pseudo">Pseudo :</label>
-        <input id="input-pseudo" type="text" maxlength="16" placeholder="Ton pseudo">
+        <label>Pseudo : <input id="input-pseudo" type="text" maxlength="16" placeholder="Anonyme"></label>
         <h4 id="titre-leaderboard">Top 10</h4>
-        <ol id="liste-leaderboard">
-          <li>Chargement...</li>
-        </ol>
+        <ol id="liste-leaderboard"><li>Chargement du classement...</li></ol>
       </div>
-    </div>
-    <div id="zone-tank">
+    </section>
+
+    <section id="zone-tank">
       <div class="jeu-hud">
         <span>PV : <strong id="tank-pv">3 / 3</strong></span>
         <span>Vague : <strong id="tank-vague">1</strong></span>
         <span>Détruits : <strong id="tank-elims">0</strong></span>
         <button id="btn-tank-rejouer" type="button">Rejouer</button>
       </div>
-            <div class="barre-multi">
-        <input id="tank-code-salon" type="text" maxlength="8" placeholder="Code salon (ex: SNT1)">
-        <button id="btn-tank-multi" type="button" class="btncompte">Rejoindre PvP</button>
+      <div class="jeu-hud">
+        <input id="tank-code-salon" type="text" maxlength="8" placeholder="Code salon PvP">
+        <button id="btn-tank-multi" type="button">Rejoindre PvP</button>
         <button id="btn-tank-solo" type="button" hidden>Retour Solo</button>
         <span id="tank-multi-statut">Mode Solo (IA)</span>
       </div>
-
+      <div id="tank-reglages-hote" class="jeu-hud" hidden>
+        <label>Vitesse : <strong id="val-vitesse-pvp">1.0x</strong>
+          <input id="slider-vitesse-pvp" type="range" min="0.4" max="2.5" step="0.1" value="1">
+        </label>
+        <label>Cadence tir : <strong id="val-tir-pvp">1.0x</strong>
+          <input id="slider-tir-pvp" type="range" min="0.4" max="2.5" step="0.1" value="1">
+        </label>
+      </div>
       <canvas id="tank-canvas" width="510" height="340"></canvas>
       <div class="tank-joysticks">
-        <div id="tank-joy-move" class="tank-joy" aria-label="Joystick déplacement">
+        <div id="tank-joy-move" class="tank-joy">
           <div id="tank-pouce-move" class="tank-pouce"></div>
         </div>
-        <div id="tank-joy-aim" class="tank-joy tank-joy-tir" aria-label="Joystick visée et tir">
+        <div id="tank-joy-aim" class="tank-joy tank-joy-tir">
           <div id="tank-pouce-aim" class="tank-pouce tank-pouce-tir"></div>
         </div>
       </div>
-            <div class="classement">
+      <div class="classement">
         <h4 id="titre-tank-leaderboard">Top 10 Chars</h4>
-        <ol id="liste-tank-leaderboard">
-          <li>Chargement...</li>
-        </ol>
+        <ol id="liste-tank-leaderboard"><li>Chargement du classement...</li></ol>
       </div>
-
-    </div>
-    <div id="modale-connexion" class="modale-fond" hidden>
-      <div class="modale-boite" role="dialog" aria-modal="true" aria-labelledby="titre-modale">
-        <button id="btn-fermer-modale" class="modale-fermer" type="button" aria-label="Fermer">×</button>
-        <h3 id="titre-modale">Compte joueur</h3>
-        <p class="modale-note">N'utilise pas un vrai mot de passe personnel.</p>
-        <form id="form-connexion">
-          <label for="auth-nom">Nom</label>
-          <input id="auth-nom" type="text" maxlength="16" autocomplete="username" required>
-          <label for="auth-mdp">Mot de passe</label>
-          <input id="auth-mdp" type="password" autocomplete="current-password" required>
-          <div class="modale-actions">
-            <button type="submit" class="btncompte">Se connecter</button>
-            <button id="btn-inscrire" type="button" class="btninscrire">Créer un compte</button>
-            <button id="btn-deconnecter" type="button" class="btnreset" hidden>Se déconnecter</button>
-          </div>
-          <p id="auth-message" class="modale-message"></p>
-        </form>
-      </div>
-    </div>
+    </section>
   </main>
-  <script>
-    const CLE_SAUVEGARDE = "capytale_clicker_sauvegarde_v1";
-    const SEUIL_VIDEO = 1000;
-    const SEUIL_JEU = 2500;
-    const SEUIL_TANK = 4000;
-    const FICHIER_VIDEO_MP4 = "assets/Rick_Astley_Never_Gonna_Give_You_Up.mp4";
-    let points = 0;
-    let plus2Debloque = false;
-    const affichage = document.getElementById("compteur");
-    const boutonPlus2 = document.getElementById("btn-plus-2");
-    const boutonAchat = document.getElementById("btn-achat");
-    const boutonReset = document.getElementById("btn-reset");
-    const boutonSalut = document.getElementById("btn-salut");
-    const boutonJeu = document.getElementById("btn-jeu");
-    const boutonTank = document.getElementById("btn-tank");
-    const zoneVideo = document.getElementById("zone-video");
-    const videoAppel = document.getElementById("appel-18-juin");
-    const zoneJeu = document.getElementById("zone-jeu");
-    const zoneTank = document.getElementById("zone-tank");
 
-    function sauvegarderEtat() {
-      const donnees = JSON.stringify({ points, plus2Debloque });
-      try { localStorage.setItem(CLE_SAUVEGARDE, donnees); } catch (e) {}
-      try { window.name = CLE_SAUVEGARDE + ":" + donnees; } catch (e) {}
-    }
+  <div id="modale-connexion" class="modale-fond" hidden>
+    <div class="modale-boite">
+      <button id="btn-fermer-modale" class="modale-fermer" type="button" aria-label="Fermer">&times;</button>
+      <h3>Compte joueur</h3>
+      <p class="modale-note">Nom : 3 à 16 caractères (lettres, chiffres, _ ou -). Mot de passe haché en SHA-256.</p>
+      <div id="form-connexion">
+        <label for="auth-nom">Nom de compte</label>
+        <input id="auth-nom" type="text" maxlength="16" autocomplete="username">
+        <label for="auth-mdp">Mot de passe</label>
+        <input id="auth-mdp" type="password" minlength="4" autocomplete="current-password">
+        <div class="modale-actions">
+          <button id="btn-connecter" class="btncompte" type="button">Se connecter</button>
+          <button id="btn-inscrire" class="btninscrire" type="button">Créer un compte</button>
+          <button id="btn-deconnecter" class="btnreset" type="button" hidden>Déconnexion</button>
+        </div>
+      </div>
+      <p id="auth-message" class="modale-message"></p>
+    </div>
+  </div>
 
-    function chargerEtat() {
-      let brut = null;
-      try { brut = localStorage.getItem(CLE_SAUVEGARDE); } catch (e) {}
-      if (!brut && typeof window.name === "string" && window.name.startsWith(CLE_SAUVEGARDE + ":")) {
-        brut = window.name.slice(CLE_SAUVEGARDE.length + 1);
-      }
-      if (!brut) return;
-      try {
-        const etat = JSON.parse(brut);
-        if (typeof etat.points === "number" && Number.isFinite(etat.points) && etat.points >= 0) {
-          points = etat.points;
-        }
-        plus2Debloque = Boolean(etat.plus2Debloque);
-      } catch (e) {}
-    }
-
-    function mettreAJourAffichage() {
-      const videoDebloquee = points >= SEUIL_VIDEO;
-      const jeuDebloque = points >= SEUIL_JEU;
-      const tankDebloque = points >= SEUIL_TANK;
-      affichage.textContent = points;
-      boutonPlus2.disabled = !plus2Debloque;
-      boutonAchat.disabled = points < 100 || plus2Debloque;
-      boutonAchat.classList.toggle("achete", plus2Debloque);
-      boutonAchat.textContent = plus2Debloque ? "Amélioration +2 achetée !" : "Débloquer +2 (Coût : 100)";
-      boutonSalut.disabled = !videoDebloquee;
-      boutonSalut.innerHTML = videoDebloquee
-        ? "La règle de <i>bienséance</i>"
-        : `La règle de <i>bienséance</i> (${SEUIL_VIDEO} points requis)`;
-      if (!videoDebloquee) {
-        zoneVideo.style.display = "none";
-        videoAppel.pause();
-      }
-      boutonJeu.disabled = !jeuDebloque;
-      boutonJeu.textContent = jeuDebloque ? "Jouer au mini-jeu" : `Mini-jeu (${SEUIL_JEU} points requis)`;
-      if (!jeuDebloque) {
-        zoneJeu.style.display = "none";
-        if (typeof window.arreterPlateforme === "function") window.arreterPlateforme();
-      }
-      boutonTank.disabled = !tankDebloque;
-      boutonTank.textContent = tankDebloque ? "Jouer aux chars" : `Chars (${SEUIL_TANK} points requis)`;
-      if (!tankDebloque) {
-        zoneTank.style.display = "none";
-        if (typeof window.arreterChars === "function") window.arreterChars();
-      }
-    }
-
-    function ajouter(valeur) {
-      points += valeur;
-      mettreAJourAffichage();
-      sauvegarderEtat();
-    }
-
-    window.ajouter = ajouter;
-    chargerEtat();
-    mettreAJourAffichage();
-
-    document.getElementById("btn-plus-1").addEventListener("click", () => ajouter(1));
-    boutonPlus2.addEventListener("click", () => ajouter(2));
-    document.getElementById("btn-plus-100").addEventListener("click", () => ajouter(100));
-    boutonAchat.addEventListener("click", () => {
-      if (points >= 100 && !plus2Debloque) {
-        points -= 100;
-        plus2Debloque = true;
-        mettreAJourAffichage();
-        sauvegarderEtat();
-      }
-    });
-    boutonReset.addEventListener("click", () => {
-      points = 0;
-      plus2Debloque = false;
-      try { localStorage.removeItem(CLE_SAUVEGARDE); } catch (e) {}
-      try {
-        if (typeof window.name === "string" && window.name.startsWith(CLE_SAUVEGARDE + ":")) {
-          window.name = "";
-        }
-      } catch (e) {}
-      mettreAJourAffichage();
-    });
-        function fermerAutresPanneaux(garderOuvert) {
-      if (garderOuvert !== "plateforme") {
-        zoneJeu.style.display = "none";
-        if (typeof window.arreterPlateforme === "function") window.arreterPlateforme();
-      }
-      if (garderOuvert !== "tank") {
-        zoneTank.style.display = "none";
-        if (typeof window.arreterChars === "function") window.arreterChars();
-      }
-      if (garderOuvert !== "video") {
-        zoneVideo.style.display = "none";
-        videoAppel.pause();
-      }
-    }
-
-    boutonJeu.addEventListener("click", () => {
-      if (points < SEUIL_JEU) return;
-      const ouvert = zoneJeu.style.display === "block";
-      if (ouvert) {
-        fermerAutresPanneaux(null);
-      } else {
-        fermerAutresPanneaux("plateforme");
-        zoneJeu.style.display = "block";
-        if (typeof window.demarrerPlateforme === "function") window.demarrerPlateforme();
-      }
-    });
-
-    boutonTank.addEventListener("click", () => {
-      if (points < SEUIL_TANK) return;
-      const ouvert = zoneTank.style.display === "block";
-      if (ouvert) {
-        fermerAutresPanneaux(null);
-      } else {
-        fermerAutresPanneaux("tank");
-        zoneTank.style.display = "block";
-        if (typeof window.demarrerChars === "function") window.demarrerChars();
-      }
-    });
-
-    const canvas = document.getElementById("confetti-canvas");
-    const ctx = canvas.getContext("2d");
-    const colors = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ec4899"];
-    let confettis = [];
-    let animating = false;
-    let videoUrl = null;
-    let sourceVideoChargee = false;
-
-    function resize() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    }
-    window.addEventListener("resize", resize);
-    resize();
-
-    function lancerConfettis(x, y) {
-      for (let i = 0; i < 120; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const speed = 4 + Math.random() * 9;
-        confettis.push({
-          x, y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 4,
-          w: 6 + Math.random() * 6,
-          h: 4 + Math.random() * 6,
-          color: colors[Math.floor(Math.random() * colors.length)],
-          rotation: Math.random() * 360,
-          vRot: (Math.random() - 0.5) * 12,
-          life: 1
-        });
-      }
-      if (!animating) {
-        animating = true;
-        requestAnimationFrame(animer);
-      }
-    }
-
-    function animer() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      confettis = confettis.filter((c) => c.life > 0 && c.y < canvas.height + 20);
-      for (const c of confettis) {
-        c.x += c.vx;
-        c.y += c.vy;
-        c.vy += 0.22;
-        c.vx *= 0.99;
-        c.rotation += c.vRot;
-        c.life -= 0.008;
-        ctx.save();
-        ctx.globalAlpha = Math.max(c.life, 0);
-        ctx.translate(c.x, c.y);
-        ctx.rotate((c.rotation * Math.PI) / 180);
-        ctx.fillStyle = c.color;
-        ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
-        ctx.restore();
-      }
-      if (confettis.length > 0) {
-        requestAnimationFrame(animer);
-      } else {
-        animating = false;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-      }
-    }
-
-    const fichiers = [
-      "assets/part1.txt",
-      "assets/part2.txt",
-      "assets/part3.txt",
-      "assets/part4.txt",
-      "assets/part5.txt",
-      "assets/part6.txt",
-      "assets/part7.txt",
-      "assets/part8.txt"
-    ];
-
-    function testerChargementVideo(src) {
-      return new Promise((resolve, reject) => {
-        const nettoyer = () => {
-          videoAppel.removeEventListener("loadeddata", surSucces);
-          videoAppel.removeEventListener("error", surErreur);
-        };
-        const surSucces = () => { nettoyer(); resolve(); };
-        const surErreur = () => { nettoyer(); reject(new Error(`Impossible de charger ${src}`)); };
-        videoAppel.addEventListener("loadeddata", surSucces);
-        videoAppel.addEventListener("error", surErreur);
-        videoAppel.src = src;
-        videoAppel.load();
-      });
-    }
-
-    async function chargerVideoDepuisTxt() {
-      if (!videoUrl) {
-        const morceaux = await Promise.all(
-          fichiers.map(async (nom) => {
-            const reponse = await fetch(nom);
-            if (!reponse.ok) throw new Error(`Impossible de lire ${nom}`);
-            return (await reponse.text()).replace(/^data:[^,]+,/, "").replace(/\s+/g, "");
-          })
-        );
-        const binaire = atob(morceaux.join(""));
-        const octets = new Uint8Array(binaire.length);
-        for (let i = 0; i < binaire.length; i++) octets[i] = binaire.charCodeAt(i);
-        videoUrl = URL.createObjectURL(new Blob([octets], { type: "video/mp4" }));
-      }
-      await testerChargementVideo(videoUrl);
-    }
-
-    async function chargerVideo() {
-      if (sourceVideoChargee) return;
-      try {
-        await testerChargementVideo(FICHIER_VIDEO_MP4);
-      } catch (e) {
-        await chargerVideoDepuisTxt();
-      }
-      sourceVideoChargee = true;
-    }
-
-    boutonSalut.addEventListener("click", async (e) => {
-      if (points < SEUIL_VIDEO) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      lancerConfettis(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      zoneVideo.style.display = "block";
-      try {
-        await chargerVideo();
-        videoAppel.currentTime = 0;
-        await videoAppel.play();
-      } catch (err) {
-        console.error(err);
-        videoAppel.muted = true;
-        videoAppel.play().catch(() => {});
-      }
-    });
-  </script>
-    <script>
-    const horodatage = Date.now();
-    for (const chemin of ["src/platformer.js", "src/auth.js", "src/tank-multi.js", "src/tank.js"]) {
-      const s = document.createElement("script");
-      s.src = `${chemin}?v=${horodatage}`;
-      s.async = false;
-      document.body.appendChild(s);
-    }
-  </script>
+  <script src="auth.js"></script>
+  <script src="base.js"></script>
+  <script src="platformer.js"></script>
+  <script src="tank-multi.js"></script>
+  <script src="tank.js"></script>
 </body>
 </html>
