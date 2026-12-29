@@ -23,6 +23,7 @@
     <p class="score">Score : <span id="score-val">0</span></p>
     <div class="rangee-boutons">
       <button id="btn-salut" class="btn1" type="button" disabled>Vidéo (1000)</button>
+      <button id="btn-snake" class="btnsnake" type="button" disabled>Snake (1500)</button>
       <button id="btn-jeu" class="btnjeu" type="button" disabled>Plateforme (2500)</button>
       <button id="btn-tank" class="btntank" type="button" disabled>Chars (4000)</button>
     </div>
@@ -30,6 +31,24 @@
     <section id="zone-video">
       <video id="video-recompense" src="assets/Rick_Astley_Never_Gonna_Give_You_Up.mp4" controls playsinline preload="metadata"></video>
       <p id="video-statut"></p>
+    </section>
+
+    <section id="zone-snake">
+      <div class="jeu-hud">
+        <span>Pommes : <strong id="snake-score">0</strong></span>
+        <span>Record : <strong id="snake-record">0</strong></span>
+        <button id="btn-snake-rejouer" type="button">Rejouer</button>
+      </div>
+      <div id="snake-statut">Flèches ou ZQSD pour démarrer</div>
+      <canvas id="snake-canvas" width="400" height="320"></canvas>
+      <div class="snake-pad">
+        <button id="snake-haut" type="button" aria-label="Haut">▲</button>
+        <div class="snake-pad-milieu">
+          <button id="snake-gauche" type="button" aria-label="Gauche">◀</button>
+          <button id="snake-bas" type="button" aria-label="Bas">▼</button>
+          <button id="snake-droite" type="button" aria-label="Droite">▶</button>
+        </div>
+      </div>
     </section>
 
     <section id="zone-jeu">
@@ -54,7 +73,7 @@
         <button id="btn-saut-mobile" class="btn-saut-mobile" type="button">Saut</button>
       </div>
       <div class="classement">
-        <p id="compte-actif-lb">Non connecté (connexion requise pour enregistrer)</p>
+        <p class="compte-lb">Compte : <strong id="compte-actif-lb">Non connecté</strong></p>
         <h4 id="titre-leaderboard">Top 10</h4>
         <ol id="liste-leaderboard"><li>Chargement du classement...</li></ol>
       </div>
@@ -119,6 +138,7 @@
 
   <script src="src/auth.js"></script>
   <script src="src/base.js"></script>
+  <script src="src/snake.js"></script>
   <script src="src/platformer.js"></script>
   <script src="src/tank-multi.js"></script>
   <script src="src/tank.js"></script>

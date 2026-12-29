@@ -360,3 +360,61 @@ button:disabled {
   font-size: 0.85rem;
   color: #1e293b;
 }
+.btnjeu { color: #fff; background-color: #0f766e; text-shadow: 1px 1px 1px #000; }
+.btntank { color: #fff; background-color: #b45309; text-shadow: 1px 1px 1px #000; }
+.btnsnake { color: #fff; background-color: #16a34a; text-shadow: 1px 1px 1px #000; }
+
+button:disabled {
+  background-color: #9ca3af;
+  color: #e5e7eb;
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.btnachat1.achete {
+  background-color: #eab308;
+  color: #fff;
+  opacity: 1;
+}
+
+#zone-video, #zone-snake, #zone-jeu, #zone-tank {
+  display: none;
+  margin-top: 16px;
+}
+
+#snake-canvas {
+  display: block;
+  width: 100%;
+  max-width: 400px;
+  height: auto;
+  margin: 0 auto;
+  border: 2px solid #15803d;
+  border-radius: 10px;
+}
+
+.snake-pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.snake-pad-milieu {
+  display: flex;
+  gap: 6px;
+}
+
+.snake-pad button {
+  width: 52px;
+  height: 46px;
+  border: 0;
+  border-radius: 10px;
+  background-color: #16a34a;
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 700;
+  touch-action: none;
+}
