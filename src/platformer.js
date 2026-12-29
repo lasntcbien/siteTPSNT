@@ -230,8 +230,12 @@
     }
   }
 
-    async function envoyerScore(n, dureeMs) {
-    const pseudo = lirePseudo();
+  async function envoyerScore(n, dureeMs) {
+    if (!window.utilisateurConnecte) {
+      msgLb("Connecte-toi à un compte pour enregistrer ton temps.");
+      return;
+    }
+    const pseudo = String(window.utilisateurConnecte).slice(0, 16);
     const tempsMs = Math.max(1000, Math.min(3600000, Math.round(dureeMs)));
     try {
       const rep = await fetch(urlLb(n), { cache: "no-store" });
@@ -261,6 +265,7 @@
       msgLb("Erreur d'envoi (" + e.message + ")");
     }
   }
+
 const hud = () => {
 affPieces.textContent = pcs.filter((p) => p.prise).length + " / " + pcs.length;
 affTimer.textContent = fmt(ms);

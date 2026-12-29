@@ -120,10 +120,14 @@
       clearTimeout(chrono);
     }
   }
-  async function envoyerScoreTank(nbElims) {
+    async function envoyerScoreTank(nbElims) {
     const count = Math.min(10000, Math.round(nbElims));
     if (count < 1) return;
-    const pseudo = lirePseudoTank();
+    if (!window.utilisateurConnecte) {
+      msgTankLb("Connecte-toi à un compte pour enregistrer ton score.");
+      return;
+    }
+    const pseudo = String(window.utilisateurConnecte).slice(0, 16);
     try {
       const rep = await fetch(URL_FIREBASE + "/" + NOM_LB_TANK + ".json", { cache: "no-store" });
       if (!rep.ok) throw new Error("HTTP " + rep.status);
