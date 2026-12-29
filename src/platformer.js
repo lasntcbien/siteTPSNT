@@ -334,7 +334,16 @@ finir("perdu");
 }
 if (hit(j, niv.drap)) finir("gagne");
 camX = Math.max(0, Math.min(niv.w - L, j.x - L * 0.35));
-camY = Math.max(0, Math.min(niv.h - H, j.y - H * 0.55));
+const margeHaut = 90;
+const margeBas = 70;
+const posEcranY = j.y - camY;
+if (posEcranY < margeHaut) {
+  camY = j.y - margeHaut;
+} else if (posEcranY + j.h > H - margeBas) {
+   camY = j.y + j.h - (H - margeBas);
+}
+  camY = Math.max(0, Math.min(niv.h - H, camY));
+
 hud();
 }
 ctx.fillStyle = niv.ciel;
