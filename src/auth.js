@@ -17,7 +17,7 @@
   const boutonInscrire = document.getElementById("btn-inscrire");
   const boutonDeconnecter = document.getElementById("btn-deconnecter");
   const messageAuth = document.getElementById("auth-message");
-  const champPseudoJeu = document.getElementById("input-pseudo");
+  const affichageCompteLb = document.getElementById("compte-actif-lb");
 
   if (!boutonOuvrir || !modale || !boutonConnecter) return;
 
@@ -59,13 +59,10 @@
     boutonOuvrir.textContent = pseudo ? "Compte : " + pseudo : "Connexion";
     if (boutonDeconnecter) boutonDeconnecter.hidden = !pseudo;
 
-    if (champPseudoJeu) {
-      if (pseudo) {
-        champPseudoJeu.value = pseudo;
-        champPseudoJeu.readOnly = true;
-      } else {
-        champPseudoJeu.readOnly = false;
-      }
+    if (affichageCompteLb) {
+      affichageCompteLb.textContent = pseudo
+        ? "Compte connecté : " + pseudo
+        : "Non connecté (connexion requise pour enregistrer)";
     }
   }
 
