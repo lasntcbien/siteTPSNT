@@ -2,8 +2,8 @@
   const canvas = document.getElementById("course-canvas");
   if (!canvas) return;
   const URLS_THREE = new Array(
-    "https://jsdelivr.net",
-    "https://cloudflare.com"
+    new Array("https:/", "cdn.jsdelivr.net", "npm", "three@0.147.0", "build", "three.min.js").join("/"),
+    new Array("https:/", "https://cloudflare.com", "ajax", "libs", "three.js", "0.147.0", "three.min.js").join("/")
   );
   const URL_FIREBASE = new Array(
     "https://lasntcbien-default-rtdb",
@@ -33,6 +33,23 @@
       : "Top 10 Course 3D PC (1 tour)";
   }
 
+  const wrap = document.createElement("div");
+  wrap.className = "course-scene-wrap";
+  canvas.parentNode.insertBefore(wrap, canvas);
+  wrap.appendChild(canvas);
+
+  const minimap = document.createElement("canvas");
+  minimap.id = "course-minimap";
+  minimap.width = 110;
+  minimap.height = 110;
+  wrap.appendChild(minimap);
+  const compteurVitesse = document.createElement("div");
+  compteurVitesse.id = "course-vitesse";
+  compteurVitesse.textContent = "0 km/h";
+  wrap.appendChild(compteurVitesse);
+
+  const mctx = minimap.getContext("2d");
+
   const LONGUEUR_TOUR = 380;
   const DEMI_LARGEUR = 6.5;
   const t = { g: false, d: false, accel: false, frein: false };
@@ -58,6 +75,12 @@
   let etat = "en_cours";
   let bots = new Array();
 
+  let dragSouris = false;
+  let dernX = 0;
+  let dernY = 0;
+  let yawCam = 0;
+  let pitchCam = 0.28;
+
   const fmt = (v) => {
     const d = Math.floor(Math.max(0, Math.round(v)) / 100);
     return String(Math.floor(d / 600)).padStart(2, "0") + ":"
@@ -74,6 +97,55 @@
     return { x, z, tx: dx / n, tz: dz / n, nx: dz / n, nz: -dx / n };
   }
 
+  function versMinimap(x, z) {
+    return { mx: 55 + x * 0.58, my: 55 + z * 0.72 };
+  }
+
+  function dessinerMinimap(advs) {
+    if (!mctx) return;
+    mctx.clearRect(0, 0, minimap.width, minimap.height);
+    mctx.strokeStyle = "#94a3b8";
+    mctx.lineWidth = 5;
+    mctx.beginPath();
+    for (let i = 0; i <= 80; i++) {
+      const p = pointCircuit(i / 80);
+      const pt = versMinimap(p.x, p.z);
+      if (i === 0) mctx.moveTo(pt.mx, pt.my);
+      else mctx.lineTo(pt.mx, pt.my);
+    }
+    mctx.closePath();
+    mctx.stroke();
+
+    const pDep = pointCircuit(0);
+    const dep = versMinimap(pDep.x, pDep.z);
+    mctx.fillStyle = "#fef08a";
+    mctx.fillRect(dep.mx - 3, dep.my - 3, 6, 6);
+
+    for (const b of bots) {
+      const pb = pointCircuit(((b.s % 1) + 1) % 1);
+      const pt = versMinimap(pb.x + pb.nx * b.lat, pb.z + pb.nz * b.lat);
+      mctx.fillStyle = "#ef4444";
+      mctx.beginPath();
+      mctx.arc(pt.mx, pt.my, 3, 0, Math.PI * 2);
+      mctx.fill();
+    }
+
+    for (const a of advs) {
+      const pa = pointCircuit((((a.s || 0) % 1) + 1) % 1);
+      const pt = versMinimap(pa.x + pa.nx * (a.lat || 0), pa.z + pa.nz * (a.lat || 0));
+      mctx.fillStyle = "#3b82f6";
+      mctx.beginPath();
+      mctx.arc(pt.mx, pt.my, 3, 0, Math.PI * 2);
+      mctx.fill();
+    }
+
+    const pj = pointCircuit(((s % 1) + 1) % 1);
+    const ptJ = versMinimap(pj.x + pj.nx * lat, pj.z + pj.nz * lat);
+    mctx.fillStyle = "#22c55e";
+    mctx.beginPath();
+    mctx.arc(ptJ.mx, ptJ.my, 4, 0, Math.PI * 2);
+    mctx.fill();
+  }
   function creerVoiture(couleur) {
     const g = new THREE.Group();
     const corps = new THREE.Mesh(
@@ -155,7 +227,7 @@
     scene.add(meshJoueur);
   }
 
-    function chargerThree(cb, index = 0) {
+  function chargerThree(cb, index = 0) {
     if (window.THREE) {
       cb();
       return;
@@ -176,7 +248,6 @@
     }, { once: true });
     document.head.appendChild(balise);
   }
-
 
   function placerMesh(mesh, frac, decLat) {
     const p = pointCircuit(((frac % 1) + 1) % 1);
@@ -245,11 +316,15 @@
       await chargerLb();
     } catch (e) {}
   }
-
-  function hud() {
+    function hud() {
     if (affTour) affTour.textContent = Math.min(tour, toursCible) + " / " + toursCible;
     if (affTimer) affTimer.textContent = fmt(ms);
+    if (compteurVitesse) {
+      const kmh = Math.round(Math.abs(vitesse) * 4.5);
+      compteurVitesse.textContent = (vitesse < -0.5 ? "-" : "") + kmh + " km/h";
+    }
   }
+
 
   function reinit() {
     mode = selectMode ? selectMode.value : "chrono";
@@ -263,6 +338,8 @@
     t0 = 0;
     ms = 0;
     tPrev = 0;
+    yawCam = 0;
+    pitchCam = 0.28;
     etat = "en_cours";
     if (scene) {
       for (const m of meshsBots) scene.remove(m);
@@ -280,10 +357,10 @@
     }
     if (affStatut) {
       affStatut.textContent = mode === "chrono"
-        ? "Contre-la-montre : 1 tour (+400 cookies)"
+        ? "Contre-la-montre : 1 tour (+400 cookies) — Glisse la souris pour la caméra"
         : mode === "bots"
-          ? "3 tours contre 3 bots (+600 cookies)"
-          : "Multijoueur PeerJS : 3 tours (+600 cookies)";
+          ? "3 tours contre 3 bots (+600 cookies) — Glisse la souris pour la caméra"
+          : "Multijoueur PeerJS : 3 tours (+600 cookies) — Glisse la souris pour la caméra";
     }
     hud();
   }
@@ -302,106 +379,152 @@
       if (t.accel) vitesse = Math.min(vMax, vitesse + 28 * dt);
       else if (t.frein) vitesse = Math.max(-10, vitesse - 38 * dt);
       else vitesse *= Math.pow(0.45, dt);
-if (horsPiste && vitesse > vMax) vitesse -= 22 * dt;
-const dir = (t.d ? 1 : 0) - (t.g ? 1 : 0);
-lat = Math.max(-DEMI_LARGEUR - 3, Math.min(DEMI_LARGEUR + 3, lat + dir * 10 * dt));
-const avant = s;
-s += (vitesse * dt) / LONGUEUR_TOUR;
-if (s < 0) s = 0;
-if (Math.floor(s) > Math.floor(avant)) {
-tour = Math.floor(s) + 1;
-if (tour > toursCible) {
-etat = "fini";
-const gain = mode === "chrono" ? 400 : 600;
-if (typeof window.ajouter === "function") window.ajouter(gain);
-if (affStatut) affStatut.textContent = "Arrivée en " + fmt(ms) + " ! +" + gain + " cookies";
-if (mode === "chrono") envoyerChrono(ms);
-}
-}
-hud();
-}
-placerMesh(meshJoueur, s, lat);
-const p = pointCircuit(((s % 1) + 1) % 1);
-camera.position.set(p.x + p.nx * lat - p.tx * 7.8, 3.8, p.z + p.nz * lat - p.tz * 7.8);
-camera.lookAt(p.x + p.nx * lat + p.tx * 10, 1.1, p.z + p.nz * lat + p.tz * 10);
-for (let i = 0; i < bots.length; i++) {
-bots[i].s += (bots[i].vit * dt) / LONGUEUR_TOUR;
-placerMesh(meshsBots[i], bots[i].s, bots[i].lat);
-}
-const advs = window.CourseMulti ? window.CourseMulti.lireAdversaires() : new Array();
-const ids = new Set(advs.map((a) => a.id));
-for (const [id, m] of meshsAdv.entries()) {
-if (!ids.has(id)) {
-scene.remove(m);
-meshsAdv.delete(id);
-}
-}
-for (const adv of advs) {
-let m = meshsAdv.get(adv.id);
-if (!m) {
-m = creerVoiture(0x2563eb);
-scene.add(m);
-meshsAdv.set(adv.id, m);
-}
-placerMesh(m, adv.s || 0, adv.lat || 0);
-}
-renderer.render(scene, camera);
-idRaf = requestAnimationFrame(boucle);
-}
-const blq = new Set(new Array("ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"));
-const onKey = (e, v) => {
-const tag = document.activeElement && document.activeElement.tagName;
-if (!actif || tag === "INPUT" || tag === "SELECT") return;
-if (blq.has(e.code)) e.preventDefault();
-if (e.code === "ArrowUp" || e.code === "KeyW") t.accel = v;
-if (e.code === "ArrowDown" || e.code === "KeyS") t.frein = v;
-if (e.code === "ArrowLeft" || e.code === "KeyA") t.g = v;
-if (e.code === "ArrowRight" || e.code === "KeyD") t.d = v;
-};
-window.addEventListener("keydown", (e) => onKey(e, true));
-window.addEventListener("keyup", (e) => onKey(e, false));
-const lierPad = (id, cle) => {
-const b = el(id);
-if (!b) return;
-b.addEventListener("pointerdown", (e) => { e.preventDefault(); t[cle] = true; });
-b.addEventListener("pointerup", () => { t[cle] = false; });
-b.addEventListener("pointercancel", () => { t[cle] = false; });
-b.addEventListener("pointerleave", () => { t[cle] = false; });
-};
-lierPad("course-gauche", "g");
-lierPad("course-droite", "d");
-lierPad("course-gaz", "accel");
-lierPad("course-frein", "frein");
-if (selectMode) selectMode.addEventListener("change", () => { selectMode.blur(); reinit(); });
-if (btnRejouer) btnRejouer.addEventListener("click", reinit);
-if (btnMulti) {
-btnMulti.addEventListener("click", () => {
-if (!window.CourseMulti || !inputCode) return;
-const code = window.CourseMulti.demarrer(inputCode.value, () => ({
-pseudo: window.utilisateurConnecte || "Pilote",
-s,
-lat,
-tour,
-fini: etat === "fini"
-}));
-if (code) reinit();
-});
-}
-window.demarrerCourse = () => {
-chargerLb();
-chargerThree(() => {
-initScene();
-if (!actif) {
-reinit();
-actif = true;
-boucle();
-}
-});
-};
-window.arreterCourse = () => {
-actif = false;
-if (window.CourseMulti) window.CourseMulti.arreter();
-if (idRaf !== null) cancelAnimationFrame(idRaf);
-idRaf = null;
-};
+      if (horsPiste && vitesse > vMax) vitesse -= 22 * dt;
+
+      const dir = (t.g ? 1 : 0) - (t.d ? 1 : 0);
+      lat = Math.max(-DEMI_LARGEUR - 3, Math.min(DEMI_LARGEUR + 3, lat + dir * 10 * dt));
+
+      const avant = s;
+      s += (vitesse * dt) / LONGUEUR_TOUR;
+      if (s < 0) s = 0;
+      if (Math.floor(s) > Math.floor(avant)) {
+        tour = Math.floor(s) + 1;
+        if (tour > toursCible) {
+          etat = "fini";
+          const gain = mode === "chrono" ? 400 : 600;
+          if (typeof window.ajouter === "function") window.ajouter(gain);
+          if (affStatut) affStatut.textContent = "Arrivée en " + fmt(ms) + " ! +" + gain + " cookies";
+          if (mode === "chrono") envoyerChrono(ms);
+        }
+      }
+      hud();
+    }
+
+    placerMesh(meshJoueur, s, lat);
+    const p = pointCircuit(((s % 1) + 1) % 1);
+    const cx = p.x + p.nx * lat;
+    const cz = p.z + p.nz * lat;
+    const angleBase = Math.atan2(p.tx, p.tz) + Math.PI + yawCam;
+    const distHoriz = 8.4 * Math.cos(pitchCam);
+    const hautCam = 1.2 + 8.4 * Math.sin(pitchCam);
+    camera.position.set(
+      cx + Math.sin(angleBase) * distHoriz,
+      hautCam,
+      cz + Math.cos(angleBase) * distHoriz
+    );
+    camera.lookAt(cx, 1.0, cz);
+
+    for (let i = 0; i < bots.length; i++) {
+      bots[i].s += (bots[i].vit * dt) / LONGUEUR_TOUR;
+      placerMesh(meshsBots[i], bots[i].s, bots[i].lat);
+    }
+
+    const advs = window.CourseMulti ? window.CourseMulti.lireAdversaires() : new Array();
+    const ids = new Set(advs.map((a) => a.id));
+    for (const [id, m] of meshsAdv.entries()) {
+      if (!ids.has(id)) {
+        scene.remove(m);
+        meshsAdv.delete(id);
+      }
+    }
+    for (const adv of advs) {
+      let m = meshsAdv.get(adv.id);
+      if (!m) {
+        m = creerVoiture(0x2563eb);
+        scene.add(m);
+        meshsAdv.set(adv.id, m);
+      }
+      placerMesh(m, adv.s || 0, adv.lat || 0);
+    }
+
+    dessinerMinimap(advs);
+    renderer.render(scene, camera);
+    idRaf = requestAnimationFrame(boucle);
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    dragSouris = true;
+    dernX = e.clientX;
+    dernY = e.clientY;
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!dragSouris || !actif) return;
+    yawCam -= (e.clientX - dernX) * 0.008;
+    pitchCam = Math.max(0.08, Math.min(1.15, pitchCam + (e.clientY - dernY) * 0.006));
+    dernX = e.clientX;
+    dernY = e.clientY;
+  });
+  window.addEventListener("pointerup", () => {
+    dragSouris = false;
+  });
+  canvas.addEventListener("dblclick", () => {
+    yawCam = 0;
+    pitchCam = 0.28;
+  });
+
+  const blq = new Set(new Array("ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"));
+  const onKey = (e, v) => {
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (!actif || tag === "INPUT" || tag === "SELECT") return;
+    if (blq.has(e.code)) e.preventDefault();
+    if (e.code === "ArrowUp" || e.code === "KeyW") t.accel = v;
+    if (e.code === "ArrowDown" || e.code === "KeyS") t.frein = v;
+    if (e.code === "ArrowLeft" || e.code === "KeyA") t.g = v;
+    if (e.code === "ArrowRight" || e.code === "KeyD") t.d = v;
+  };
+  window.addEventListener("keydown", (e) => onKey(e, true));
+  window.addEventListener("keyup", (e) => onKey(e, false));
+
+  const lierPad = (id, cle) => {
+    const b = el(id);
+    if (!b) return;
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); t[cle] = true; });
+    b.addEventListener("pointerup", () => { t[cle] = false; });
+    b.addEventListener("pointercancel", () => { t[cle] = false; });
+    b.addEventListener("pointerleave", () => { t[cle] = false; });
+  };
+  lierPad("course-gauche", "g");
+  lierPad("course-droite", "d");
+  lierPad("course-gaz", "accel");
+  lierPad("course-frein", "frein");
+
+  if (selectMode) selectMode.addEventListener("change", () => { selectMode.blur(); reinit(); });
+  if (btnRejouer) btnRejouer.addEventListener("click", reinit);
+  if (btnMulti) {
+    btnMulti.addEventListener("click", () => {
+      if (!window.CourseMulti || !inputCode) return;
+      const code = window.CourseMulti.demarrer(inputCode.value, () => ({
+        pseudo: window.utilisateurConnecte || "Pilote",
+        s,
+        lat,
+        tour,
+        fini: etat === "fini"
+      }));
+      if (code) reinit();
+    });
+  }
+
+  window.demarrerCourse = () => {
+    chargerLb();
+    chargerThree(() => {
+      try {
+        initScene();
+        if (!actif) {
+          reinit();
+          actif = true;
+          boucle();
+        }
+      } catch (err) {
+        if (affStatut) affStatut.textContent = "Erreur 3D : " + err.message;
+      }
+    });
+  };
+  window.arreterCourse = () => {
+    actif = false;
+    dragSouris = false;
+    if (window.CourseMulti) window.CourseMulti.arreter();
+    if (idRaf !== null) cancelAnimationFrame(idRaf);
+    idRaf = null;
+  };
 })();
