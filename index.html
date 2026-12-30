@@ -26,6 +26,7 @@
       <button id="btn-snake" class="btnsnake" type="button" disabled>Snake (1500)</button>
       <button id="btn-jeu" class="btnjeu" type="button" disabled>Plateforme (2500)</button>
       <button id="btn-tank" class="btntank" type="button" disabled>Chars (4000)</button>
+      <button id="btn-course" class="btncourse" type="button" disabled>Course 3D (5000)</button>
     </div>
 
     <section id="zone-video">
@@ -111,7 +112,6 @@
         <ol id="liste-leaderboard"><li>Chargement du classement...</li></ol>
       </div>
     </section>
-
     <section id="zone-tank">
       <div class="jeu-hud">
         <span>PV : <strong id="tank-pv">3 / 3</strong></span>
@@ -147,6 +147,40 @@
         <ol id="liste-tank-leaderboard"><li>Chargement du classement...</li></ol>
       </div>
     </section>
+
+    <section id="zone-course">
+      <div class="jeu-hud">
+        <select id="course-mode">
+          <option value="chrono">Contre-la-montre (1 tour)</option>
+          <option value="bots">Course 3 tours (bots)</option>
+          <option value="multi">Multijoueur (PeerJS, 3 tours)</option>
+        </select>
+        <span>Tour : <strong id="course-tour">1 / 1</strong></span>
+        <span>Temps : <strong id="course-timer">00:00.0</strong></span>
+        <button id="btn-course-rejouer" type="button">Rejouer</button>
+      </div>
+      <div id="course-barre-multi" class="jeu-hud" hidden>
+        <input id="course-code-salon" type="text" maxlength="8" placeholder="Code salon">
+        <button id="btn-course-multi" type="button">Rejoindre</button>
+        <span id="course-multi-statut">Hors salon</span>
+      </div>
+      <div id="course-statut">Flèches ou ZQSD pour accélérer et tourner</div>
+      <canvas id="course-canvas" width="510" height="320"></canvas>
+      <div class="controles-tactiles">
+        <div class="snake-pad-milieu">
+          <button id="course-gauche" class="btn-saut-mobile" type="button">◀</button>
+          <button id="course-droite" class="btn-saut-mobile" type="button">▶</button>
+        </div>
+        <div class="snake-pad-milieu">
+          <button id="course-frein" class="btn-saut-mobile" type="button">Frein</button>
+          <button id="course-gaz" class="btn-saut-mobile" type="button">Gaz</button>
+        </div>
+      </div>
+      <div class="classement">
+        <h4 id="titre-course-leaderboard">Top 10 Course 3D</h4>
+        <ol id="liste-course-leaderboard"><li>Chargement du classement...</li></ol>
+      </div>
+    </section>
   </main>
 
   <div id="modale-connexion" class="modale-fond" hidden>
@@ -176,5 +210,7 @@
   <script src="src/platformer-editor.js"></script>
   <script src="src/tank-multi.js"></script>
   <script src="src/tank.js"></script>
+  <script src="src/course-multi.js"></script>
+  <script src="src/course.js"></script>
 </body>
 </html>

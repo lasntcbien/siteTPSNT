@@ -1,7 +1,10 @@
 (() => {
   const canvas = document.getElementById("course-canvas");
   if (!canvas) return;
-  const URL_THREE = "https://unpkg.com";
+  const URLS_THREE = new Array(
+    "https://jsdelivr.net",
+    "https://cloudflare.com"
+  );
   const URL_FIREBASE = new Array(
     "https://lasntcbien-default-rtdb",
     "europe-west1",
@@ -152,23 +155,28 @@
     scene.add(meshJoueur);
   }
 
-  function chargerThree(cb) {
+    function chargerThree(cb, index = 0) {
     if (window.THREE) {
       cb();
       return;
     }
-    let balise = document.getElementById("script-threejs");
-    if (!balise) {
-      balise = document.createElement("script");
-      balise.id = "script-threejs";
-      balise.src = URL_THREE;
-      document.head.appendChild(balise);
-    }
-    balise.addEventListener("load", cb, { once: true });
-    balise.addEventListener("error", () => {
+    if (index >= URLS_THREE.length) {
       if (affStatut) affStatut.textContent = "Impossible de charger Three.js";
+      return;
+    }
+    const balise = document.createElement("script");
+    balise.src = URLS_THREE[index];
+    balise.addEventListener("load", () => {
+      if (window.THREE) cb();
+      else chargerThree(cb, index + 1);
     }, { once: true });
+    balise.addEventListener("error", () => {
+      balise.remove();
+      chargerThree(cb, index + 1);
+    }, { once: true });
+    document.head.appendChild(balise);
   }
+
 
   function placerMesh(mesh, frac, decLat) {
     const p = pointCircuit(((frac % 1) + 1) % 1);
