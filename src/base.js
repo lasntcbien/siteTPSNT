@@ -22,10 +22,12 @@
   const btnSnake = el("btn-snake");
   const btnJeu = el("btn-jeu");
   const btnTank = el("btn-tank");
+  const btnCourse = el("btn-course");
   const zoneVideo = el("zone-video");
   const zoneSnake = el("zone-snake");
   const zoneJeu = el("zone-jeu");
   const zoneTank = el("zone-tank");
+  const zoneCourse = el("zone-course");
   const videoEl = el("video-recompense");
   const videoStatut = el("video-statut");
 
@@ -47,6 +49,7 @@
     if (btnSnake) btnSnake.disabled = etat.points < 1500;
     if (btnJeu) btnJeu.disabled = etat.points < 2500;
     if (btnTank) btnTank.disabled = etat.points < 4000;
+    if (btnCourse) btnCourse.disabled = etat.points < 5000;
   };
 
   window.ajouter = (v) => {
@@ -71,6 +74,10 @@
     if (garder !== "tank") {
       if (zoneTank) zoneTank.style.display = "none";
       if (typeof window.arreterChars === "function") window.arreterChars();
+    }
+    if (garder !== "course") {
+      if (zoneCourse) zoneCourse.style.display = "none";
+      if (typeof window.arreterCourse === "function") window.arreterCourse();
     }
   };
 
@@ -143,6 +150,13 @@
     zoneTank.style.display = "block";
     if (typeof window.demarrerChars === "function") window.demarrerChars();
   });
+  if (btnCourse) {
+    btnCourse.addEventListener("click", () => {
+      fermerAutres("course");
+      if (zoneCourse) zoneCourse.style.display = "block";
+      if (typeof window.demarrerCourse === "function") window.demarrerCourse();
+    });
+  }
 
   majUi();
 })();

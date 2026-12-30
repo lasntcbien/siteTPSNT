@@ -418,3 +418,30 @@ button:disabled {
   font-weight: 700;
   touch-action: none;
 }
+.btncourse {
+  color: #fff;
+  background-color: #2563eb;
+  text-shadow: 1px 1px 1px #000;
+}
+
+#zone-course {
+  display: none;
+  margin-top: 16px;
+}
+
+#course-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 2px solid #1d4ed8;
+  border-radius: 10px;
+}
+
+#course-code-salon {
+  width: 135px;
+  padding: 6px 8px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+}
