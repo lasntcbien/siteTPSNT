@@ -474,10 +474,28 @@ bS.addEventListener("pointercancel", () => { t.s = false; });
 bS.addEventListener("pointerleave", () => { t.s = false; });
 document.getElementById("btn-jeu-rejouer").addEventListener("click", () => charger(idx));
 selectNiv.addEventListener("change", () => {
-selectNiv.blur();
-charger(Number(selectNiv.value) || 0);
+  selectNiv.blur();
+  niveauCustom = null;
+  charger(Number(selectNiv.value) || 0);
 });
-window.demarrerPlateforme = () => { if (!actif) { charger(idx); actif = true; boucle(); } };
-window.arreterPlateforme = () => { actif = false; if (idA !== null) cancelAnimationFrame(idA); };
+window.chargerNiveauCustom = (objetNiv) => {
+  niveauCustom = objetNiv;
+  charger(idx);
+  if (!actif) {
+    actif = true;
+    boucle();
+  }
+};
+window.demarrerPlateforme = () => {
+  if (!actif) {
+    charger(idx);
+    actif = true;
+    boucle();
+  }
+};
+window.arreterPlateforme = () => {
+  actif = false;
+  if (idA !== null) cancelAnimationFrame(idA);
+};
 chargerLb(0);
 })();

@@ -116,7 +116,7 @@
     idRaf = requestAnimationFrame(dessinerEditeur);
   }
 
-  function activerEdition(oui) {
+  function activerEdition(oui, relancerOfficiel = true) {
     modeEdition = oui;
     if (barre) barre.hidden = !oui;
     if (btnToggle) btnToggle.textContent = oui ? "Fermer éditeur" : "Éditeur";
@@ -128,7 +128,7 @@
       if (typeof window.arreterPlateforme === "function") window.arreterPlateforme();
       if (statut) statut.textContent = "Clique sur le canvas pour placer";
       dessinerEditeur();
-    } else if (typeof window.demarrerPlateforme === "function") {
+    } else if (relancerOfficiel && typeof window.demarrerPlateforme === "function") {
       window.demarrerPlateforme();
     }
   }
@@ -230,24 +230,26 @@
   if (btnVider) btnVider.addEventListener("click", () => { brouillon = creerBrouillon(); camX = 0; });
   if (btnPublier) btnPublier.addEventListener("click", publierNiveau);
   if (btnRafraichir) btnRafraichir.addEventListener("click", chargerListePersos);
+  function lancerCustom(objetNiv) {
+    activerEdition(false, false);
+    if (typeof window.chargerNiveauCustom === "function") {
+      window.chargerNiveauCustom(clonerNiveau(objetNiv));
+    } else if (statut) {
+      statut.textContent = "window.chargerNiveauCustom manquant dans platformer.js";
+    }
+  }
+
   if (btnTester) {
     btnTester.addEventListener("click", () => {
-      activerEdition(false);
-      if (typeof window.chargerNiveauCustom === "function") {
-        window.chargerNiveauCustom(clonerNiveau(brouillon));
-      }
+      lancerCustom(brouillon);
     });
   }
   if (selectPerso) {
     selectPerso.addEventListener("change", () => {
       const id = selectPerso.value;
       if (!id || !cacheNiveaux[id]) return;
-      if (modeEdition) activerEdition(false);
-      if (typeof window.chargerNiveauCustom === "function") {
-        window.chargerNiveauCustom(clonerNiveau(cacheNiveaux[id]));
-      }
+      lancerCustom(cacheNiveaux[id]);
     });
   }
-
   chargerListePersos();
 })();
