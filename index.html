@@ -67,6 +67,35 @@
         <span>Cookies : <strong id="jeu-pieces">0 / 0</strong></span>
         <span>Temps : <strong id="jeu-timer">00:00.0</strong></span>
         <button id="btn-jeu-rejouer" type="button">Rejouer</button>
+        <button id="btn-toggle-editeur" type="button">Éditeur</button>
+      </div>
+      <div class="jeu-hud">
+        <select id="select-niveau-perso">
+          <option value="">Niveaux joueurs...</option>
+        </select>
+        <button id="btn-rafraichir-persos" type="button">Actualiser</button>
+      </div>
+      <div id="barre-editeur" hidden>
+        <div class="jeu-hud">
+          <input id="editeur-titre" type="text" maxlength="24" placeholder="Titre du niveau">
+          <select id="editeur-outil">
+            <option value="plat">Plateforme (120x18)</option>
+            <option value="sol">Bloc sol (200x40)</option>
+            <option value="pc">Cookie</option>
+            <option value="enn">Ennemi</option>
+            <option value="dep">Départ joueur</option>
+            <option value="drap">Drapeau fin</option>
+            <option value="gomme">Gomme</option>
+          </select>
+          <button id="btn-ed-gauche" type="button">◀</button>
+          <button id="btn-ed-droite" type="button">▶</button>
+        </div>
+        <div class="jeu-hud">
+          <button id="btn-ed-tester" type="button">Tester</button>
+          <button id="btn-ed-publier" class="btninscrire" type="button">Publier</button>
+          <button id="btn-ed-vider" class="btnreset" type="button">Vider</button>
+          <span id="editeur-statut"></span>
+        </div>
       </div>
       <div id="jeu-statut">Niveau 1 / 5</div>
       <canvas id="jeu-canvas" width="510" height="300"></canvas>
@@ -144,6 +173,7 @@
   <script src="src/base.js"></script>
   <script src="src/snake.js"></script>
   <script src="src/platformer.js"></script>
+  <script src="src/platformer-editor.js"></script>
   <script src="src/tank-multi.js"></script>
   <script src="src/tank.js"></script>
 </body>

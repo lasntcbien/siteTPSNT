@@ -273,154 +273,161 @@ affStatut.textContent = etatP === "gagne"
 ? "Niveau " + (idx + 1) + " fini en " + fmt(ms) + " !"
 : etatP === "perdu" ? "Perdu ! Espace ou Rejouer" : "Niveau " + (idx + 1) + " / " + NIVEAUX.length;
 };
-const charger = (n) => {
-idx = Math.max(0, Math.min(NIVEAUX.length - 1, n));
-selectNiv.value = String(idx);
-const niv = NIVEAUX[idx];
-j = { x: niv.dep.x, y: niv.dep.y, w: 26, h: 32, vx: 0, vy: 0, sol: false };
-camX = 0;
-camY = Math.max(0, Math.min(niv.h - H, j.y - H * 0.6));
-pcs = niv.pcs.map((p) => ({ x: p.x, y: p.y, prise: false }));
-enns = niv.enns.map((e) => ({ ...e, actif: true }));
-etatP = "en_cours";
-t0 = 0;
-ms = 0;
-hud();
-chargerLb(idx);
-};
-const finir = (r) => {
-if (etatP !== "en_cours") return;
-ms = t0 > 0 ? performance.now() - t0 : 0;
-etatP = r;
-if (r === "gagne") {
-window.ajouter(NIVEAUX[idx].bonus);
-envoyerScore(idx, ms);
-}
-hud();
-};
-const boucle = () => {
-if (!actif) return;
-const niv = NIVEAUX[idx];
-if (etatP === "en_cours") {
-if (t0 === 0 && (t.g || t.d || t.s)) {
-t0 = performance.now();
-}
-ms = t0 > 0 ? performance.now() - t0 : 0;
-j.vx = (t.d ? 4.2 : 0) - (t.g ? 4.2 : 0);
-if (t.s && j.sol) { j.vy = -11.5; j.sol = false; }
-j.x = Math.max(0, Math.min(niv.w - j.w, j.x + j.vx));
-for (const p of niv.plats) if (hit(j, p)) j.x = j.vx > 0 ? p.x - j.w : p.x + p.w;
-j.vy += 0.6;
-j.y += j.vy;
-j.sol = false;
-for (const p of niv.plats) {
-if (hit(j, p)) {
-if (j.vy > 0) { j.y = p.y - j.h; j.vy = 0; j.sol = true; }
-else if (j.vy < 0) { j.y = p.y + p.h; j.vy = 0; }
-}
-}
-if (j.y > niv.h + 40) { cri(); finir("perdu"); }
-for (const pc of pcs) {
-if (!pc.prise && hit(j, { x: pc.x - 10, y: pc.y - 10, w: 20, h: 20 })) pc.prise = true;
-}
-for (const e of enns) {
-if (!e.actif) continue;
-e.x += e.vx;
-if (e.x < e.minX || e.x + e.w > e.maxX) e.vx *= -1;
-if (hit(j, e)) {
-if (j.vy > 0 && j.y + j.h - j.vy <= e.y + 8) {
-e.actif = false;
-cri();
-j.vy = -8.5;
-} else {
-finir("perdu");
-}
-}
-}
-if (hit(j, niv.drap)) finir("gagne");
-camX = Math.max(0, Math.min(niv.w - L, j.x - L * 0.35));
-const margeHaut = 90;
-const margeBas = 70;
-const posEcranY = j.y - camY;
-if (posEcranY < margeHaut) {
-  camY = j.y - margeHaut;
-} else if (posEcranY + j.h > H - margeBas) {
-   camY = j.y + j.h - (H - margeBas);
-}
-  camY = Math.max(0, Math.min(niv.h - H, camY));
+let niveauCustom = null;
 
-hud();
-}
-ctx.fillStyle = niv.ciel;
-ctx.fillRect(0, 0, L, H);
-ctx.fillStyle = niv.col;
-for (let i = 0; i < 14; i++) {
-ctx.beginPath();
-ctx.arc(i * 340 - camX * 0.4, H, 120, Math.PI, 0);
-ctx.fill();
-}
-ctx.save();
-ctx.translate(-camX, -camY);
-for (const p of niv.plats) {
-ctx.fillStyle = "#78350f";
-ctx.fillRect(p.x, p.y, p.w, p.h);
-ctx.fillStyle = "#16a34a";
-ctx.fillRect(p.x, p.y, p.w, 8);
-}
-for (const pc of pcs) {
-if (pc.prise) continue;
-ctx.fillStyle = "#c68642";
-ctx.beginPath();
-ctx.arc(pc.x, pc.y, 10, 0, Math.PI * 2);
-ctx.fill();
-ctx.strokeStyle = "#78350f";
-ctx.lineWidth = 2;
-ctx.stroke();
-ctx.fillStyle = "#3e2723";
-for (const q of pepites) {
-ctx.beginPath();
-ctx.arc(pc.x + q.x, pc.y + q.y, 1.7, 0, Math.PI * 2);
-ctx.fill();
-}
-}
-for (const e of enns) {
-if (!e.actif) continue;
-ctx.fillStyle = "#7c3aed";
-ctx.fillRect(e.x, e.y, e.w, e.h);
-ctx.fillStyle = "#fff";
-ctx.fillRect(e.x + 5, e.y + 6, 5, 5);
-ctx.fillRect(e.x + 16, e.y + 6, 5, 5);
-}
-ctx.fillStyle = "#334155";
-ctx.fillRect(niv.drap.x, niv.drap.y, 6, niv.drap.h);
-ctx.fillStyle = "#0ea5e9";
-ctx.beginPath();
-ctx.moveTo(niv.drap.x + 6, niv.drap.y);
-ctx.lineTo(niv.drap.x + 48, niv.drap.y + 18);
-ctx.lineTo(niv.drap.x + 6, niv.drap.y + 36);
-ctx.closePath();
-ctx.fill();
-ctx.fillStyle = "#0f766e";
-ctx.fillRect(j.x, j.y, j.w, j.h);
-ctx.fillStyle = "#f8fafc";
-ctx.fillRect(j.x + 5, j.y + 8, 6, 6);
-ctx.fillRect(j.x + 15, j.y + 8, 6, 6);
-ctx.restore();
-if (etatP !== "en_cours") {
-ctx.fillStyle = "rgba(15,23,42,0.62)";
-ctx.fillRect(0, 0, L, H);
-ctx.textAlign = "center";
-ctx.textBaseline = "middle";
-ctx.fillStyle = etatP === "gagne" ? "#fde047" : "#fca5a5";
-ctx.font = "bold 26px system-ui, sans-serif";
-ctx.fillText(etatP === "gagne" ? "NIVEAU " + (idx + 1) + " TERMINÉ !" : "PERDU !", L / 2, H / 2 - 14);
-ctx.fillStyle = "#f8fafc";
-ctx.font = "600 15px system-ui, sans-serif";
-ctx.fillText(fmt(ms) + " — Espace ou Rejouer", L / 2, H / 2 + 18);
-ctx.textAlign = "start";
-ctx.textBaseline = "alphabetic";
-}
-idA = requestAnimationFrame(boucle);
+const charger = (n) => {
+  idx = Math.max(0, Math.min(NIVEAUX.length - 1, n));
+  selectNiv.value = String(idx);
+  const niv = niveauCustom || NIVEAUX[idx];
+  j = { x: niv.dep.x, y: niv.dep.y, w: 26, h: 32, vx: 0, vy: 0, sol: false };
+  camX = 0;
+  camY = Math.max(0, Math.min(niv.h - H, j.y - H * 0.6));
+  pcs = niv.pcs.map((p) => ({ x: p.x, y: p.y, prise: false }));
+  enns = niv.enns.map((e) => ({ ...e, actif: true }));
+  etatP = "en_cours";
+  t0 = 0;
+  ms = 0;
+  hud();
+  if (!niveauCustom) chargerLb(idx);
+};
+
+const finir = (r) => {
+  if (etatP !== "en_cours") return;
+  ms = t0 > 0 ? performance.now() - t0 : 0;
+  etatP = r;
+  if (r === "gagne") {
+    const niv = niveauCustom || NIVEAUX[idx];
+    window.ajouter(niv.bonus);
+    if (!niveauCustom) envoyerScore(idx, ms);
+  }
+  hud();
+};
+
+const boucle = () => {
+  if (!actif) return;
+  const niv = niveauCustom || NIVEAUX[idx];
+  if (etatP === "en_cours") {
+    if (t0 === 0 && (t.g || t.d || t.s)) {
+      t0 = performance.now();
+    }
+    ms = t0 > 0 ? performance.now() - t0 : 0;
+    j.vx = (t.d ? 4.2 : 0) - (t.g ? 4.2 : 0);
+    if (t.s && j.sol) { j.vy = -11.5; j.sol = false; }
+    j.x = Math.max(0, Math.min(niv.w - j.w, j.x + j.vx));
+    for (const p of niv.plats) if (hit(j, p)) j.x = j.vx > 0 ? p.x - j.w : p.x + p.w;
+    j.vy += 0.6;
+    j.y += j.vy;
+    j.sol = false;
+    for (const p of niv.plats) {
+      if (hit(j, p)) {
+        if (j.vy > 0) { j.y = p.y - j.h; j.vy = 0; j.sol = true; }
+        else if (j.vy < 0) { j.y = p.y + p.h; j.vy = 0; }
+      }
+    }
+    if (j.y > niv.h + 40) { cri(); finir("perdu"); }
+    for (const pc of pcs) {
+      if (!pc.prise && hit(j, { x: pc.x - 10, y: pc.y - 10, w: 20, h: 20 })) pc.prise = true;
+    }
+    for (const e of enns) {
+      if (!e.actif) continue;
+      e.x += e.vx;
+      if (e.x < e.minX || e.x + e.w > e.maxX) e.vx *= -1;
+      if (hit(j, e)) {
+        if (j.vy > 0 && j.y + j.h - j.vy <= e.y + 8) {
+          e.actif = false;
+          cri();
+          j.vy = -8.5;
+        } else {
+          finir("perdu");
+        }
+      }
+    }
+    if (hit(j, niv.drap)) finir("gagne");
+    camX = Math.max(0, Math.min(niv.w - L, j.x - L * 0.35));
+    const margeHaut = 90;
+    const margeBas = 70;
+    const posEcranY = j.y - camY;
+    if (posEcranY < margeHaut) {
+      camY = j.y - margeHaut;
+    } else if (posEcranY + j.h > H - margeBas) {
+      camY = j.y + j.h - (H - margeBas);
+    }
+    camY = Math.max(0, Math.min(niv.h - H, camY));
+    hud();
+  }
+  ctx.fillStyle = niv.ciel;
+  ctx.fillRect(0, 0, L, H);
+  ctx.fillStyle = niv.col;
+  for (let i = 0; i < 14; i++) {
+    ctx.beginPath();
+    ctx.arc(i * 340 - camX * 0.4, H, 120, Math.PI, 0);
+    ctx.fill();
+  }
+  ctx.save();
+  ctx.translate(-camX, -camY);
+  for (const p of niv.plats) {
+    ctx.fillStyle = "#78350f";
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.fillStyle = "#16a34a";
+    ctx.fillRect(p.x, p.y, p.w, 8);
+  }
+  for (const pc of pcs) {
+    if (pc.prise) continue;
+    ctx.fillStyle = "#c68642";
+    ctx.beginPath();
+    ctx.arc(pc.x, pc.y, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#3e2723";
+    for (const q of pepites) {
+      ctx.beginPath();
+      ctx.arc(pc.x + q.x, pc.y + q.y, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  for (const e of enns) {
+    if (!e.actif) continue;
+    ctx.fillStyle = "#7c3aed";
+    ctx.fillRect(e.x, e.y, e.w, e.h);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(e.x + 5, e.y + 6, 5, 5);
+    ctx.fillRect(e.x + 16, e.y + 6, 5, 5);
+  }
+  ctx.fillStyle = "#334155";
+  ctx.fillRect(niv.drap.x, niv.drap.y, 6, niv.drap.h);
+  ctx.fillStyle = "#0ea5e9";
+  ctx.beginPath();
+  ctx.moveTo(niv.drap.x + 6, niv.drap.y);
+  ctx.lineTo(niv.drap.x + 48, niv.drap.y + 18);
+  ctx.lineTo(niv.drap.x + 6, niv.drap.y + 36);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#0f766e";
+  ctx.fillRect(j.x, j.y, j.w, j.h);
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(j.x + 5, j.y + 8, 6, 6);
+  ctx.fillRect(j.x + 15, j.y + 8, 6, 6);
+  ctx.restore();
+  if (etatP !== "en_cours") {
+    ctx.fillStyle = "rgba(15,23,42,0.62)";
+    ctx.fillRect(0, 0, L, H);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = etatP === "gagne" ? "#fde047" : "#fca5a5";
+    ctx.font = "bold 26px system-ui, sans-serif";
+    const titreFin = niveauCustom
+      ? (niveauCustom.titre || "NIVEAU PERSO") + " TERMINÉ !"
+      : "NIVEAU " + (idx + 1) + " TERMINÉ !";
+    ctx.fillText(etatP === "gagne" ? titreFin : "PERDU !", L / 2, H / 2 - 14);
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "600 15px system-ui, sans-serif";
+    ctx.fillText(fmt(ms) + " — Espace ou Rejouer", L / 2, H / 2 + 18);
+    ctx.textAlign = "start";
+    ctx.textBaseline = "alphabetic";
+  }
+  idA = requestAnimationFrame(boucle);
 };
 const blq = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "Space"]);
 const onKey = (e, v) => {
