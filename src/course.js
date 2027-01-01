@@ -88,6 +88,10 @@
   let s = 0;
   let tour = 1;
   let lat = 0;
+  let posX = 0;
+  let posZ = 0;
+  let cap = 0;
+
   let vitesse = 0;
   let braquage = 0;
   let angleDerive = 0;
@@ -117,6 +121,30 @@
       + String(Math.floor((d % 600) / 10)).padStart(2, "0") + "." + (d % 10);
   };
 
+    const POINTS_MONTAGNE = new Array(
+    new Array(0, 0, 96),
+    new Array(68, 2, 92),
+    new Array(118, 8, 52),
+    new Array(92, 11, 14),
+    new Array(128, 8, -28),
+    new Array(76, 6.5, -68),
+    new Array(0, 6.5, -72),
+    new Array(-76, 6.5, -68),
+    new Array(-126, 9, -22),
+    new Array(-86, 12, 22),
+    new Array(-112, 5, 68),
+    new Array(-62, 1, 94)
+  );
+  let courbeMontagne = null;
+
+  function obtenirCourbeMontagne() {
+    if (!courbeMontagne && window.THREE) {
+      const pts = POINTS_MONTAGNE.map((q) => new THREE.Vector3(q[0], q[1], q[2]));
+      courbeMontagne = new THREE.CatmullRomCurve3(pts, true, "centripetal", 0.5);
+    }
+    return courbeMontagne;
+  }
+
   function coordBrute(frac) {
     const f = ((frac % 1) + 1) % 1;
     const a = f * Math.PI * 2;
@@ -129,14 +157,11 @@
       };
     }
     if (id === "montagne") {
-      const envPont = Math.sin(Math.min(1, Math.max(0, (f - 0.36) / 0.26)) * Math.PI);
-      const brutY = Math.sin(a * 2) * 8.5 + (1 - Math.cos(a * 3)) * 2.4;
-      const y = brutY * (1 - envPont) + 6.5 * envPont;
-      return {
-        x: Math.sin(a) * 118 + Math.sin(a * 2) * 18,
-        y,
-        z: Math.cos(a) * 88 + Math.cos(a * 2) * 10
-      };
+      const c = obtenirCourbeMontagne();
+      if (c) {
+        const pt = c.getPointAt(f);
+        return { x: pt.x, y: pt.y, z: pt.z };
+      }
     }
     return {
       x: Math.sin(a) * 62 + Math.sin(a * 2) * 11,
@@ -144,6 +169,7 @@
       z: Math.cos(a) * 44 + Math.sin(a * 3) * 5
     };
   }
+
 
   function pointCircuit(frac) {
     const eps = 0.001;
@@ -362,107 +388,12 @@
     groupeMonde.add(riviere);
 
     const posTalus = new Array();
-    for (let i = 0; i < segs; i++) {
-      const f1 = i / segs;
-      if (estSurPont(f1)) continue;
-      const p1 = pointCircuit(f1);
-      const p2 = pointCircuit((i + 1) / segs);
-      const w = 13;
-      const wb = 32;
-      posTalus.push(
-        p1.x - p1.nx * w, p1.y - 0.08, p1.z - p1.nz * w,
-        p1.x + p1.nx * w, p1.y - 0.08, p1.z + p1.nz * w,
-        p2.x - p2.nx * w, p2.y - 0.08, p2.z - p2.nz * w,
-        p1.x + p1.nx * w, p1.y - 0.08, p1.z + p1.nz * w,
-        p2.x + p2.nx * w, p2.y - 0.08, p2.z + p2.nz * w,
-        p2.x - p2.nx * w, p2.y - 0.08, p2.z - p2.nz * w,
-        p1.x - p1.nx * w, p1.y - 0.08, p1.z - p1.nz * w,
-        p2.x - p2.nx * w, p2.y - 0.08, p2.z - p2.nz * w,
-        p1.x - p1.nx * wb, -24, p1.z - p1.nz * wb,
-        p1.x + p1.nx * w, p1.y - 0.08, p1.z + p1.nz * w,
-        p1.x + p1.nx * wb, -24, p1.z + p1.nz * wb,
-        p2.x + p2.nx * w, p2.y - 0.08, p2.z + p2.nz * w
-      );
-    }
-    const geoTalus = new THREE.BufferGeometry();
-    geoTalus.setAttribute("position", new THREE.Float32BufferAttribute(posTalus, 3));
-    geoTalus.computeVertexNormals();
-    groupeMonde.add(new THREE.Mesh(
-      geoTalus,
-      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.92, side: THREE.DoubleSide })
-    ));
-
-    const matPylone = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.45, roughness: 0.4 });
-    const matCable = new THREE.LineBasicMaterial({ color: 0xfef08a });
-    for (const fp of new Array(0.41, 0.57)) {
-      const pp = pointCircuit(fp);
-      for (const cote of new Array(-1, 1)) {
-        const px = pp.x + pp.nx * cote * (OFFSET_BARRIERE + 0.35);
-        const pz = pp.z + pp.nz * cote * (OFFSET_BARRIERE + 0.35);
-        const pylone = new THREE.Mesh(new THREE.BoxGeometry(0.95, 42, 0.95), matPylone);
-        pylone.position.set(px, pp.y - 3, pz);
-        groupeMonde.add(pylone);
-      }
-    }
-    for (const cote of new Array(-1, 1)) {
-      const ptsCable = new Array();
-      for (let k = 0; k <= 24; k++) {
-        const f = 0.36 + (0.26 * k) / 24;
-        const pc = pointCircuit(f);
-        const u = (k / 24) * 2 - 1;
-        const h = pc.y + 1.3 + (1 - Math.abs(u * u - 0.35)) * 10.2;
-        ptsCable.push(new THREE.Vector3(
-          pc.x + pc.nx * cote * (OFFSET_BARRIERE + 0.35),
-          h,
-          pc.z + pc.nz * cote * (OFFSET_BARRIERE + 0.35)
-        ));
-      }
-      groupeMonde.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ptsCable), matCable));
-    }
-
-    const matRoche = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.92 });
-    const matNeige = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
-    for (let i = 0; i < 28; i++) {
-      const ang = (i / 28) * Math.PI * 2;
-      const dist = 195 + (i % 3) * 22;
-      const hauteur = 52 + (i % 4) * 18;
-      const rayon = 28 + (i % 3) * 8;
-      const sx = Math.sin(ang) * dist;
-      const sz = Math.cos(ang) * dist;
-      const sommet = new THREE.Mesh(new THREE.ConeGeometry(rayon, hauteur, 7), matRoche);
-      sommet.position.set(sx, hauteur * 0.5 - 24, sz);
-      groupeMonde.add(sommet);
-      const neiges = new THREE.Mesh(new THREE.ConeGeometry(rayon * 0.42, hauteur * 0.36, 7), matNeige);
-      neiges.position.set(sx, hauteur * 0.84 - 24, sz);
-      groupeMonde.add(neiges);
-    }
-  }
-  function construireDecorMontagne(segs) {
-    const fondRavin = new THREE.Mesh(
-      new THREE.PlaneGeometry(620, 620),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b })
-    );
-    fondRavin.rotation.x = -Math.PI / 2;
-    fondRavin.position.y = -24;
-    groupeMonde.add(fondRavin);
-
-    const riviere = new THREE.Mesh(
-      new THREE.PlaneGeometry(95, 620),
-      new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25, metalness: 0.4 })
-    );
-    riviere.rotation.x = -Math.PI / 2;
-    riviere.position.set(0, -23.3, -80);
-    groupeMonde.add(riviere);
-
-    const posTalus = new Array();
     const w = 13;
     const wb = 32;
     for (let i = 0; i < segs; i++) {
       const f1 = i / segs;
       const f2 = (i + 1) / segs;
-      const pont1 = estSurPont(f1);
-      const pont2 = estSurPont(f2);
-      if (pont1) continue;
+      if (estSurPont(f1)) continue;
       const p1 = pointCircuit(f1);
       const p2 = pointCircuit(f2);
       const y1 = p1.y - 0.35;
@@ -493,7 +424,7 @@
           x1b, -24, z1b
         );
       }
-      if (pont2) {
+      if (estSurPont(f2)) {
         posTalus.push(
           p2.x - p2.nx * w, y2, p2.z - p2.nz * w,
           p2.x + p2.nx * w, y2, p2.z + p2.nz * w,
@@ -556,6 +487,105 @@
       neiges.position.set(sx, hauteur * 0.84 - 24, sz);
       groupeMonde.add(neiges);
     }
+  }
+  function construireMonde() {
+    if (!scene) return;
+    if (groupeMonde) scene.remove(groupeMonde);
+    groupeMonde = new THREE.Group();
+    scene.add(groupeMonde);
+
+    const cfg = circuitActif();
+    scene.background = new THREE.Color(cfg.ciel);
+    scene.fog = new THREE.Fog(cfg.ciel, 65, cfg.fogMax);
+
+    const segs = cfg.id === "prairie" ? 120 : cfg.id === "mer" ? 160 : 200;
+    if (cfg.id === "mer") {
+      const ocean = new THREE.Mesh(
+        new THREE.PlaneGeometry(540, 540),
+        new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.22, metalness: 0.45 })
+      );
+      ocean.rotation.x = -Math.PI / 2;
+      ocean.position.y = -0.35;
+      groupeMonde.add(ocean);
+
+      const plage = new THREE.Mesh(
+        new THREE.CylinderGeometry(122, 132, 0.4, 48),
+        new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.9 })
+      );
+      plage.position.y = -0.2;
+      groupeMonde.add(plage);
+
+      const soleil = new THREE.Mesh(
+        new THREE.SphereGeometry(18, 20, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      soleil.position.set(0, 24, -175);
+      groupeMonde.add(soleil);
+
+      const matTronc = new THREE.MeshStandardMaterial({ color: 0x78350f });
+      const matPalme = new THREE.MeshStandardMaterial({ color: 0x15803d });
+      for (let i = 0; i < 34; i++) {
+        const p = pointCircuit(i / 34);
+        const cote = i % 2 === 0 ? 1 : -1;
+        const d = OFFSET_BARRIERE + 5.5 + (i % 3) * 3.5;
+        const tronc = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 6.2, 6), matTronc);
+        tronc.position.set(p.x + p.nx * cote * d, 3.1, p.z + p.nz * cote * d);
+        groupeMonde.add(tronc);
+        const cime = new THREE.Mesh(new THREE.ConeGeometry(2.8, 1.9, 6), matPalme);
+        cime.position.set(tronc.position.x, 6.5, tronc.position.z);
+        groupeMonde.add(cime);
+      }
+    } else if (cfg.id === "montagne") {
+      construireDecorMontagne(segs);
+    } else {
+      const sol = new THREE.Mesh(
+        new THREE.PlaneGeometry(340, 340),
+        new THREE.MeshStandardMaterial({ color: 0x4d7c0f })
+      );
+      sol.rotation.x = -Math.PI / 2;
+      groupeMonde.add(sol);
+      const geoArbre = new THREE.ConeGeometry(2.1, 6.2, 6);
+      const matArbre = new THREE.MeshStandardMaterial({ color: 0x166534 });
+      for (let i = 0; i < 36; i++) {
+        const p = pointCircuit(i / 36);
+        const cote = i % 2 === 0 ? 1 : -1;
+        const dist = OFFSET_BARRIERE + 4.5 + (i % 3) * 3;
+        const arbre = new THREE.Mesh(geoArbre, matArbre);
+        arbre.position.set(p.x + p.nx * cote * dist, 3.1, p.z + p.nz * cote * dist);
+        groupeMonde.add(arbre);
+      }
+    }
+
+    const pos = new Array();
+    const idx = new Array();
+    for (let i = 0; i <= segs; i++) {
+      const p = pointCircuit(i / segs);
+      pos.push(p.x - p.nx * DEMI_LARGEUR, p.y + 0.04, p.z - p.nz * DEMI_LARGEUR);
+      pos.push(p.x + p.nx * DEMI_LARGEUR, p.y + 0.04, p.z + p.nz * DEMI_LARGEUR);
+      if (i < segs) {
+        const b = i * 2;
+        idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+      }
+    }
+    const geoRoute = new THREE.BufferGeometry();
+    geoRoute.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geoRoute.setIndex(idx);
+    geoRoute.computeVertexNormals();
+    groupeMonde.add(new THREE.Mesh(
+      geoRoute,
+      new THREE.MeshStandardMaterial({ color: 0x334155, side: THREE.DoubleSide })
+    ));
+
+    ajouterBarrieres(segs);
+
+    const dep = pointCircuit(0);
+    const ligne = new THREE.Mesh(
+      new THREE.BoxGeometry(DEMI_LARGEUR * 2, 0.06, 1.4),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    ligne.position.set(dep.x, dep.y + 0.05, dep.z);
+    ligne.rotation.y = Math.atan2(dep.tx, dep.tz);
+    groupeMonde.add(ligne);
   }
 
   function initScene() {
@@ -666,6 +696,33 @@
     }
   }
 
+  let camY = 0;
+
+  function projeterSurCircuit(x, z, sRef) {
+    const base = ((sRef % 1) + 1) % 1;
+    const pas = 0.002;
+    let meilleurS = base;
+    let meilleurD2 = Infinity;
+    for (let i = -18; i <= 18; i++) {
+      const f = (base + i * pas + 1) % 1;
+      const p = pointCircuit(f);
+      const dx = x - p.x;
+      const dz = z - p.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < meilleurD2) {
+        meilleurD2 = d2;
+        meilleurS = f;
+      }
+    }
+    const p0 = pointCircuit(meilleurS);
+    const projT = (x - p0.x) * p0.tx + (z - p0.z) * p0.tz;
+    const affine = (meilleurS + projT / circuitActif().longueur + 1) % 1;
+    const p = pointCircuit(affine);
+    const signedLat = (x - p.x) * p.nx + (z - p.z) * p.nz;
+    return { frac: affine, lat: signedLat, p };
+  }
+
+
   function reinit() {
     idxCircuit = Math.max(0, Math.min(CIRCUITS.length - 1, Number(selectCircuit.value) || 0));
     mode = selectMode ? selectMode.value : "chrono";
@@ -673,8 +730,23 @@
     if (barreMulti) barreMulti.hidden = mode !== "multi";
     if (mode !== "multi" && window.CourseMulti) window.CourseMulti.arreter();
     if (scene) construireMonde();
-    s = 0; tour = 1; lat = 0; vitesse = 0; braquage = 0; angleDerive = 0; rotRoues = 0;
-    t0 = 0; ms = 0; tPrev = 0; yawCam = 0; pitchCam = 0.28; etat = "en_cours";
+    const dep = pointCircuit(0);
+    s = 0;
+    tour = 1;
+    lat = 0;
+    posX = dep.x;
+    posZ = dep.z;
+    cap = Math.atan2(dep.tx, dep.tz);
+    vitesse = 0;
+    braquage = 0;
+    angleDerive = 0;
+    rotRoues = 0;
+    t0 = 0;
+    ms = 0;
+    tPrev = 0;
+    yawCam = 0;
+    pitchCam = 0.28;
+    etat = "en_cours";
     if (scene) {
       for (const m of meshsBots) scene.remove(m);
       meshsBots = new Array();
@@ -695,6 +767,7 @@
     hud();
   }
 
+
   function boucle(now = performance.now()) {
     if (!actif || !renderer) return;
     if (tPrev === 0) tPrev = now;
@@ -702,7 +775,7 @@
     tPrev = now;
     const longTour = circuitActif().longueur;
 
-    if (etat === "en_cours") {
+        if (etat === "en_cours") {
       if (t0 === 0 && (t.accel || t.frein || t.g || t.d)) t0 = now;
       ms = t0 > 0 ? now - t0 : 0;
       const horsPiste = Math.abs(lat) > DEMI_LARGEUR - 0.5;
@@ -710,49 +783,76 @@
       if (t.accel) vitesse = Math.min(vMax, vitesse + 28 * dt);
       else if (t.frein) vitesse = Math.max(-10, vitesse - 38 * dt);
       else vitesse *= Math.pow(0.45, dt);
-if (horsPiste && vitesse > vMax) vitesse -= 22 * dt;
-const cibleVolant = (t.g ? 1 : 0) - (t.d ? 1 : 0);
-braquage += (cibleVolant - braquage) * Math.min(1, dt * 8.5);
-const sensMarche = vitesse >= -0.2 ? 1 : -1;
-const facteurV = Math.min(1, Math.abs(vitesse) / 14);
-angleDerive += (braquage * 0.42 * facteurV * sensMarche - angleDerive) * Math.min(1, dt * 7.5);
-      const pAv = pointCircuit(s + 0.004);
-      const pAr = pointCircuit(s - 0.004);
-      const dYaw = Math.sin(Math.atan2(pAv.tx, pAv.tz) - Math.atan2(pAr.tx, pAr.tz));
-      const deriveVirage = dYaw * (vitesse * Math.abs(vitesse)) * 0.055;
-      lat += (Math.sin(angleDerive) * Math.max(Math.abs(vitesse), 8) * sensMarche + deriveVirage) * dt;
+      if (horsPiste && vitesse > vMax) vitesse -= 22 * dt;
 
-if (lat > LIMITE_LAT) { lat = LIMITE_LAT; angleDerive = Math.min(0, angleDerive); vitesse *= 0.86; }
-else if (lat < -LIMITE_LAT) { lat = -LIMITE_LAT; angleDerive = Math.max(0, angleDerive); vitesse *= 0.86; }
-const avant = s;
-s += (Math.cos(angleDerive) * vitesse * dt) / longTour;
-if (s < 0) s = 0;
-rotRoues += (vitesse * dt) / 0.36;
-if (Math.floor(s) > Math.floor(avant)) {
-tour = Math.floor(s) + 1;
-if (tour > toursCible) {
-etat = "fini";
-const gain = (mode === "chrono" ? 400 : 600) + idxCircuit * 150;
-if (typeof window.ajouter === "function") window.ajouter(gain);
-if (affStatut) affStatut.textContent = "Arrivée en " + fmt(ms) + " ! +" + gain + " cookies";
-if (mode === "chrono") envoyerChrono(ms);
-}
-}
-hud();
-}
-const roulis = -braquage * Math.min(1, Math.abs(vitesse) / 30) * 0.09;
-placerMesh(meshJoueur, s, lat, angleDerive, braquage * 0.45, roulis, rotRoues);
-const p = pointCircuit(s);
-const cx = p.x + p.nx * lat;
-const cz = p.z + p.nz * lat;
-const angleBase = Math.atan2(p.tx, p.tz) + angleDerive * 0.45 + Math.PI + yawCam;
-const distHoriz = 8.4 * Math.cos(pitchCam);
-camera.position.set(
-cx + Math.sin(angleBase) * distHoriz,
-p.y + 1.2 + 8.4 * Math.sin(pitchCam),
-cz + Math.cos(angleBase) * distHoriz
-);
-camera.lookAt(cx, p.y + 1.0, cz);
+      const cibleVolant = (t.g ? 1 : 0) - (t.d ? 1 : 0);
+      braquage += (cibleVolant - braquage) * Math.min(1, dt * 8.5);
+      const sensMarche = vitesse >= -0.2 ? 1 : -1;
+      const facteurV = Math.min(1, Math.abs(vitesse) / 10);
+      cap += braquage * 2.05 * facteurV * sensMarche * dt;
+
+      posX += Math.sin(cap) * vitesse * dt;
+      posZ += Math.cos(cap) * vitesse * dt;
+
+      const proj = projeterSurCircuit(posX, posZ, s);
+      const avantFrac = ((s % 1) + 1) % 1;
+      let deltaS = proj.frac - avantFrac;
+      if (deltaS < -0.5) deltaS += 1;
+      else if (deltaS > 0.5) deltaS -= 1;
+      const avant = s;
+      s = Math.max(0, s + deltaS);
+      lat = proj.lat;
+
+            if (Math.abs(lat) > LIMITE_LAT) {
+        const signe = lat > 0 ? 1 : -1;
+        const depassement = Math.min(2.2, Math.abs(lat) - LIMITE_LAT);
+        const poussee = (6.5 + depassement * 18) * dt;
+        posX -= proj.p.nx * signe * poussee;
+        posZ -= proj.p.nz * signe * poussee;
+
+        const dirIntX = proj.p.tx - proj.p.nx * signe * 0.24;
+        const dirIntZ = proj.p.tz - proj.p.nz * signe * 0.24;
+        const capCible = Math.atan2(dirIntX, dirIntZ);
+        const diffCap = Math.atan2(Math.sin(capCible - cap), Math.cos(capCible - cap));
+        cap += diffCap * Math.min(1, dt * (5.5 + depassement * 3.5));
+
+        vitesse *= Math.pow(0.68, dt);
+        lat -= signe * poussee;
+      }
+      rotRoues += (vitesse * dt) / 0.36;
+      if (Math.floor(s) > Math.floor(avant)) {
+        tour = Math.floor(s) + 1;
+        if (tour > toursCible) {
+          etat = "fini";
+          const gain = (mode === "chrono" ? 400 : 600) + idxCircuit * 150;
+          if (typeof window.ajouter === "function") window.ajouter(gain);
+          if (affStatut) affStatut.textContent = "Arrivée en " + fmt(ms) + " ! +" + gain + " cookies";
+          if (mode === "chrono") envoyerChrono(ms);
+        }
+      }
+      hud();
+    }
+
+    const p = pointCircuit(s);
+    const roulis = -braquage * Math.min(1, Math.abs(vitesse) / 30) * 0.09;
+    meshJoueur.position.set(posX, p.y, posZ);
+    meshJoueur.rotation.order = "YXZ";
+    meshJoueur.rotation.y = cap;
+    meshJoueur.rotation.x = -Math.atan(p.pente);
+    if (meshJoueur.userData && meshJoueur.userData.chassis) {
+      meshJoueur.userData.chassis.rotation.z = roulis;
+      for (const pv of meshJoueur.userData.pivotsAvant) pv.rotation.y = braquage * 0.45;
+      for (const r of meshJoueur.userData.roues) r.rotation.x = rotRoues;
+    }
+
+    const angleBase = cap + Math.PI + yawCam;
+    const distHoriz = 8.4 * Math.cos(pitchCam);
+    camera.position.set(
+      posX + Math.sin(angleBase) * distHoriz,
+      p.y + 1.2 + 8.4 * Math.sin(pitchCam),
+      posZ + Math.cos(angleBase) * distHoriz
+    );
+    camera.lookAt(posX, p.y + 1.0, posZ);
 for (let i = 0; i < bots.length; i++) {
 bots[i].s += (bots[i].vit * dt) / longTour;
 placerMesh(meshsBots[i], bots[i].s, bots[i].lat, 0, 0, 0, (bots[i].s * longTour) / 0.36);
