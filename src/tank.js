@@ -449,11 +449,34 @@
       ctx.arc(j.x, j.y, R + 10, 0, Math.PI * 2);
       ctx.stroke();
     }
-    obus.forEach((b) => {
-      ctx.fillStyle = b.estJ ? "#facc15" : "#fb923c";
+        obus.forEach((b) => {
+      const ang = Math.atan2(b.vy, b.vx);
+      const colHalo = b.estJ ? "rgba(250, 204, 21, 0.42)" : "rgba(239, 68, 68, 0.42)";
+      const colCorps = b.estJ ? "#facc15" : "#ef4444";
+      ctx.save();
+      ctx.strokeStyle = colCorps;
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - Math.cos(ang) * 16, b.y - Math.sin(ang) * 16);
+      ctx.stroke();
+      ctx.fillStyle = colHalo;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 9, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = colCorps;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     });
     const rest = finDec - now;
     if (!multi && etat === "en_cours" && rest > 0) {

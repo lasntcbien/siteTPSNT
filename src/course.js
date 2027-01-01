@@ -920,6 +920,66 @@ s, lat, tour, fini: etat === "fini"
 if (code) reinit();
 });
 }
+  const zoneCourseEl = el("zone-course");
+  const conteneurPad = zoneCourseEl ? zoneCourseEl.querySelector(".controles-tactiles") : null;
+  if (conteneurPad && !el("course-joy-zone")) {
+    const joyZone = document.createElement("div");
+    joyZone.id = "course-joy-zone";
+    joyZone.className = "tank-joy";
+    const joyPouce = document.createElement("div");
+    joyPouce.id = "course-joy-pouce";
+    joyPouce.className = "tank-pouce";
+    joyZone.appendChild(joyPouce);
+    conteneurPad.insertBefore(joyZone, conteneurPad.firstChild);
+
+    let idJoy = null;
+    const majJoy = (cx, cy) => {
+      const r = joyZone.getBoundingClientRect();
+      const max = r.width / 2 - 20;
+      const dx = cx - (r.left + r.width / 2);
+      const dy = cy - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy);
+      const k = d > max ? max / d : 1;
+      const nx = (dx * k) / max;
+      const ny = (dy * k) / max;
+      joyPouce.style.transform = "translate(calc(-50% + " + (dx * k) + "px), calc(-50% + " + (dy * k) + "px))";
+      t.g = nx < -0.22;
+      t.d = nx > 0.22;
+      if (ny < -0.35) {
+        t.accel = true;
+        t.frein = false;
+      } else if (ny > 0.35) {
+        t.frein = true;
+        t.accel = false;
+      } else {
+        t.accel = false;
+        t.frein = false;
+      }
+    };
+    const razJoy = () => {
+      idJoy = null;
+      t.g = false;
+      t.d = false;
+      t.accel = false;
+      t.frein = false;
+      joyPouce.style.transform = "translate(-50%, -50%)";
+    };
+    joyZone.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      idJoy = e.pointerId;
+      joyZone.setPointerCapture(e.pointerId);
+      majJoy(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener("pointermove", (e) => {
+      if (e.pointerId === idJoy) majJoy(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener("pointerup", (e) => {
+      if (e.pointerId === idJoy) razJoy();
+    });
+    joyZone.addEventListener("pointercancel", (e) => {
+      if (e.pointerId === idJoy) razJoy();
+    });
+  }
 window.demarrerCourse = () => {
 chargerThree(() => {
 try {
