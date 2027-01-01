@@ -43,15 +43,17 @@
   minimap.width = 110;
   minimap.height = 110;
   wrap.appendChild(minimap);
+  const mctx = minimap.getContext("2d");
+
   const compteurVitesse = document.createElement("div");
   compteurVitesse.id = "course-vitesse";
   compteurVitesse.textContent = "0 km/h";
   wrap.appendChild(compteurVitesse);
 
-  const mctx = minimap.getContext("2d");
-
   const LONGUEUR_TOUR = 380;
   const DEMI_LARGEUR = 6.5;
+  const OFFSET_BARRIERE = DEMI_LARGEUR + 1.15;
+  const LIMITE_LAT = OFFSET_BARRIERE - 1.1;
   const t = { g: false, d: false, accel: false, frein: false };
 
   let actif = false;
@@ -69,6 +71,9 @@
   let tour = 1;
   let lat = 0;
   let vitesse = 0;
+  let braquage = 0;
+  let angleDerive = 0;
+  let rotRoues = 0;
   let t0 = 0;
   let ms = 0;
   let tPrev = 0;
@@ -147,21 +152,139 @@
     mctx.fill();
   }
   function creerVoiture(couleur) {
-    const g = new THREE.Group();
+    const racine = new THREE.Group();
+    const chassis = new THREE.Group();
     const corps = new THREE.Mesh(
-      new THREE.BoxGeometry(1.7, 0.65, 3.2),
-      new THREE.MeshStandardMaterial({ color: couleur, roughness: 0.35 })
+      new THREE.BoxGeometry(1.7, 0.56, 3.25),
+      new THREE.MeshStandardMaterial({ color: couleur, roughness: 0.32, metalness: 0.25 })
     );
-    corps.position.y = 0.5;
-    g.add(corps);
+    corps.position.y = 0.56;
+    chassis.add(corps);
+
     const cabine = new THREE.Mesh(
-      new THREE.BoxGeometry(1.3, 0.5, 1.5),
+      new THREE.BoxGeometry(1.32, 0.48, 1.55),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.2 })
     );
-    cabine.position.set(0, 1.02, -0.2);
-    g.add(cabine);
-    return g;
+    cabine.position.set(0, 1.04, -0.18);
+    chassis.add(cabine);
+
+    const phareMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+    for (const sx of new Array(-0.55, 0.55)) {
+      const phare = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.08), phareMat);
+      phare.position.set(sx, 0.58, 1.63);
+      chassis.add(phare);
+    }
+    const feuMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    for (const sx of new Array(-0.55, 0.55)) {
+      const feu = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.08), feuMat);
+      feu.position.set(sx, 0.58, -1.63);
+      chassis.add(feu);
+    }
+    racine.add(chassis);
+
+    const geoPneu = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 14);
+    geoPneu.rotateZ(Math.PI / 2);
+    const matPneu = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
+    const geoJante = new THREE.CylinderGeometry(0.18, 0.18, 0.3, 8);
+    geoJante.rotateZ(Math.PI / 2);
+    const matJante = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.7, roughness: 0.25 });
+
+    const pivotsAvant = new Array();
+    const roues = new Array();
+    const positions = new Array(
+      { x: -0.9, z: 1.05, avant: true },
+      { x: 0.9, z: 1.05, avant: true },
+      { x: -0.9, z: -1.05, avant: false },
+      { x: 0.9, z: -1.05, avant: false }
+    );
+    for (const pr of positions) {
+      const pivot = new THREE.Group();
+      pivot.position.set(pr.x, 0.36, pr.z);
+      const roue = new THREE.Group();
+      roue.add(new THREE.Mesh(geoPneu, matPneu));
+      roue.add(new THREE.Mesh(geoJante, matJante));
+      pivot.add(roue);
+      racine.add(pivot);
+      roues.push(roue);
+      if (pr.avant) pivotsAvant.push(pivot);
+    }
+
+    racine.userData = { chassis, pivotsAvant, roues };
+    return racine;
   }
+
+    function ajouterBarrieres() {
+    const segs = 120;
+    const matBlanc = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      metalness: 0.25,
+      roughness: 0.45,
+      side: THREE.DoubleSide
+    });
+    const matRouge = new THREE.MeshStandardMaterial({
+      color: 0xdc2626,
+      roughness: 0.5,
+      side: THREE.DoubleSide
+    });
+    const matPoteau = new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      metalness: 0.4,
+      roughness: 0.65
+    });
+
+    const posBlanc = new Array();
+    const posRouge = new Array();
+    const matricesPoteaux = new Array();
+    const dummy = new THREE.Object3D();
+
+    for (const cote of new Array(-1, 1)) {
+      for (let i = 0; i < segs; i++) {
+        const p1 = pointCircuit(i / segs);
+        const p2 = pointCircuit((i + 1) / segs);
+        const x1 = p1.x + p1.nx * cote * OFFSET_BARRIERE;
+        const z1 = p1.z + p1.nz * cote * OFFSET_BARRIERE;
+        const x2 = p2.x + p2.nx * cote * OFFSET_BARRIERE;
+        const z2 = p2.z + p2.nz * cote * OFFSET_BARRIERE;
+        const cible = i % 2 === 0 ? posBlanc : posRouge;
+        cible.push(
+          x1, 0.42, z1,
+          x1, 0.88, z1,
+          x2, 0.42, z2,
+          x1, 0.88, z1,
+          x2, 0.88, z2,
+          x2, 0.42, z2
+        );
+        if (i % 2 === 0) {
+          dummy.position.set(x1, 0.5, z1);
+          dummy.rotation.set(0, Math.atan2(p1.tx, p1.tz), 0);
+          dummy.updateMatrix();
+          matricesPoteaux.push(dummy.matrix.clone());
+        }
+      }
+    }
+
+    const geoBlanc = new THREE.BufferGeometry();
+    geoBlanc.setAttribute("position", new THREE.Float32BufferAttribute(posBlanc, 3));
+    geoBlanc.computeVertexNormals();
+    scene.add(new THREE.Mesh(geoBlanc, matBlanc));
+
+    const geoRouge = new THREE.BufferGeometry();
+    geoRouge.setAttribute("position", new THREE.Float32BufferAttribute(posRouge, 3));
+    geoRouge.computeVertexNormals();
+    scene.add(new THREE.Mesh(geoRouge, matRouge));
+
+    const poteaux = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.16, 1.0, 0.16),
+      matPoteau,
+      matricesPoteaux.length
+    );
+    for (let i = 0; i < matricesPoteaux.length; i++) {
+      poteaux.setMatrixAt(i, matricesPoteaux[i]);
+    }
+    poteaux.instanceMatrix.needsUpdate = true;
+    scene.add(poteaux);
+  }
+
 
   function initScene() {
     if (renderer) return;
@@ -202,6 +325,8 @@
     geoRoute.computeVertexNormals();
     scene.add(new THREE.Mesh(geoRoute, new THREE.MeshStandardMaterial({ color: 0x334155, side: THREE.DoubleSide })));
 
+    ajouterBarrieres();
+
     const dep = pointCircuit(0);
     const ligne = new THREE.Mesh(
       new THREE.BoxGeometry(DEMI_LARGEUR * 2, 0.06, 1.4),
@@ -214,7 +339,7 @@
     for (let i = 0; i < 36; i++) {
       const p = pointCircuit(i / 36);
       const cote = i % 2 === 0 ? 1 : -1;
-      const dist = DEMI_LARGEUR + 5 + (i % 3) * 3;
+      const dist = OFFSET_BARRIERE + 4.5 + (i % 3) * 3;
       const arbre = new THREE.Mesh(
         new THREE.ConeGeometry(2.1, 6.2, 6),
         new THREE.MeshStandardMaterial({ color: 0x166534 })
@@ -226,7 +351,6 @@
     meshJoueur = creerVoiture(0x0f766e);
     scene.add(meshJoueur);
   }
-
   function chargerThree(cb, index = 0) {
     if (window.THREE) {
       cb();
@@ -249,10 +373,15 @@
     document.head.appendChild(balise);
   }
 
-  function placerMesh(mesh, frac, decLat) {
+  function placerMesh(mesh, frac, decLat, lacet = 0, angleRouesAvant = 0, roulis = 0, spin = 0) {
     const p = pointCircuit(((frac % 1) + 1) % 1);
     mesh.position.set(p.x + p.nx * decLat, 0, p.z + p.nz * decLat);
-    mesh.rotation.y = Math.atan2(p.tx, p.tz);
+    mesh.rotation.y = Math.atan2(p.tx, p.tz) + lacet;
+    if (mesh.userData && mesh.userData.chassis) {
+      mesh.userData.chassis.rotation.z = roulis;
+      for (const pv of mesh.userData.pivotsAvant) pv.rotation.y = angleRouesAvant;
+      for (const r of mesh.userData.roues) r.rotation.x = spin;
+    }
   }
 
   function msgLb(texte) {
@@ -316,7 +445,8 @@
       await chargerLb();
     } catch (e) {}
   }
-    function hud() {
+
+  function hud() {
     if (affTour) affTour.textContent = Math.min(tour, toursCible) + " / " + toursCible;
     if (affTimer) affTimer.textContent = fmt(ms);
     if (compteurVitesse) {
@@ -324,7 +454,6 @@
       compteurVitesse.textContent = (vitesse < -0.5 ? "-" : "") + kmh + " km/h";
     }
   }
-
 
   function reinit() {
     mode = selectMode ? selectMode.value : "chrono";
@@ -335,6 +464,9 @@
     tour = 1;
     lat = 0;
     vitesse = 0;
+    braquage = 0;
+    angleDerive = 0;
+    rotRoues = 0;
     t0 = 0;
     ms = 0;
     tPrev = 0;
@@ -374,19 +506,36 @@
     if (etat === "en_cours") {
       if (t0 === 0 && (t.accel || t.frein || t.g || t.d)) t0 = now;
       ms = t0 > 0 ? now - t0 : 0;
-      const horsPiste = Math.abs(lat) > DEMI_LARGEUR - 0.8;
-      const vMax = horsPiste ? 20 : 42;
+      const horsPiste = Math.abs(lat) > DEMI_LARGEUR - 0.5;
+      const vMax = horsPiste ? 24 : 42;
       if (t.accel) vitesse = Math.min(vMax, vitesse + 28 * dt);
       else if (t.frein) vitesse = Math.max(-10, vitesse - 38 * dt);
       else vitesse *= Math.pow(0.45, dt);
       if (horsPiste && vitesse > vMax) vitesse -= 22 * dt;
 
-      const dir = (t.g ? 1 : 0) - (t.d ? 1 : 0);
-      lat = Math.max(-DEMI_LARGEUR - 3, Math.min(DEMI_LARGEUR + 3, lat + dir * 10 * dt));
+      const cibleVolant = (t.g ? 1 : 0) - (t.d ? 1 : 0);
+      braquage += (cibleVolant - braquage) * Math.min(1, dt * 8.5);
+      const sensMarche = vitesse >= -0.2 ? 1 : -1;
+      const facteurV = Math.min(1, Math.abs(vitesse) / 14);
+      const cibleLacet = braquage * 0.42 * facteurV * sensMarche;
+      angleDerive += (cibleLacet - angleDerive) * Math.min(1, dt * 7.5);
+
+      lat += Math.sin(angleDerive) * Math.max(Math.abs(vitesse), 8) * dt * (vitesse >= -0.2 ? 1 : -1);
+      if (lat > LIMITE_LAT) {
+        lat = LIMITE_LAT;
+        angleDerive = Math.min(0, angleDerive);
+        vitesse *= 0.86;
+      } else if (lat < -LIMITE_LAT) {
+        lat = -LIMITE_LAT;
+        angleDerive = Math.max(0, angleDerive);
+        vitesse *= 0.86;
+      }
 
       const avant = s;
-      s += (vitesse * dt) / LONGUEUR_TOUR;
+      s += (Math.cos(angleDerive) * vitesse * dt) / LONGUEUR_TOUR;
       if (s < 0) s = 0;
+      rotRoues += (vitesse * dt) / 0.36;
+
       if (Math.floor(s) > Math.floor(avant)) {
         tour = Math.floor(s) + 1;
         if (tour > toursCible) {
@@ -400,11 +549,13 @@
       hud();
     }
 
-    placerMesh(meshJoueur, s, lat);
+    const roulis = -braquage * Math.min(1, Math.abs(vitesse) / 30) * 0.09;
+    placerMesh(meshJoueur, s, lat, angleDerive, braquage * 0.45, roulis, rotRoues);
+
     const p = pointCircuit(((s % 1) + 1) % 1);
     const cx = p.x + p.nx * lat;
     const cz = p.z + p.nz * lat;
-    const angleBase = Math.atan2(p.tx, p.tz) + Math.PI + yawCam;
+    const angleBase = Math.atan2(p.tx, p.tz) + angleDerive * 0.45 + Math.PI + yawCam;
     const distHoriz = 8.4 * Math.cos(pitchCam);
     const hautCam = 1.2 + 8.4 * Math.sin(pitchCam);
     camera.position.set(
@@ -416,7 +567,7 @@
 
     for (let i = 0; i < bots.length; i++) {
       bots[i].s += (bots[i].vit * dt) / LONGUEUR_TOUR;
-      placerMesh(meshsBots[i], bots[i].s, bots[i].lat);
+      placerMesh(meshsBots[i], bots[i].s, bots[i].lat, 0, 0, 0, (bots[i].s * LONGUEUR_TOUR) / 0.36);
     }
 
     const advs = window.CourseMulti ? window.CourseMulti.lireAdversaires() : new Array();
@@ -434,7 +585,7 @@
         scene.add(m);
         meshsAdv.set(adv.id, m);
       }
-      placerMesh(m, adv.s || 0, adv.lat || 0);
+      placerMesh(m, adv.s || 0, adv.lat || 0, 0, 0, 0, ((adv.s || 0) * LONGUEUR_TOUR) / 0.36);
     }
 
     dessinerMinimap(advs);
@@ -479,52 +630,50 @@
   const lierPad = (id, cle) => {
     const b = el(id);
     if (!b) return;
-    b.addEventListener("pointerdown", (e) => { e.preventDefault(); t[cle] = true; });
-    b.addEventListener("pointerup", () => { t[cle] = false; });
-    b.addEventListener("pointercancel", () => { t[cle] = false; });
-    b.addEventListener("pointerleave", () => { t[cle] = false; });
-  };
-  lierPad("course-gauche", "g");
-  lierPad("course-droite", "d");
-  lierPad("course-gaz", "accel");
-  lierPad("course-frein", "frein");
-
-  if (selectMode) selectMode.addEventListener("change", () => { selectMode.blur(); reinit(); });
-  if (btnRejouer) btnRejouer.addEventListener("click", reinit);
-  if (btnMulti) {
-    btnMulti.addEventListener("click", () => {
-      if (!window.CourseMulti || !inputCode) return;
-      const code = window.CourseMulti.demarrer(inputCode.value, () => ({
-        pseudo: window.utilisateurConnecte || "Pilote",
-        s,
-        lat,
-        tour,
-        fini: etat === "fini"
-      }));
-      if (code) reinit();
-    });
-  }
-
-  window.demarrerCourse = () => {
-    chargerLb();
-    chargerThree(() => {
-      try {
-        initScene();
-        if (!actif) {
-          reinit();
-          actif = true;
-          boucle();
-        }
-      } catch (err) {
-        if (affStatut) affStatut.textContent = "Erreur 3D : " + err.message;
-      }
-    });
-  };
-  window.arreterCourse = () => {
-    actif = false;
-    dragSouris = false;
-    if (window.CourseMulti) window.CourseMulti.arreter();
-    if (idRaf !== null) cancelAnimationFrame(idRaf);
-    idRaf = null;
-  };
+b.addEventListener("pointerdown", (e) => { e.preventDefault(); t[cle] = true; });
+b.addEventListener("pointerup", () => { t[cle] = false; });
+b.addEventListener("pointercancel", () => { t[cle] = false; });
+b.addEventListener("pointerleave", () => { t[cle] = false; });
+};
+lierPad("course-gauche", "g");
+lierPad("course-droite", "d");
+lierPad("course-gaz", "accel");
+lierPad("course-frein", "frein");
+if (selectMode) selectMode.addEventListener("change", () => { selectMode.blur(); reinit(); });
+if (btnRejouer) btnRejouer.addEventListener("click", reinit);
+if (btnMulti) {
+btnMulti.addEventListener("click", () => {
+if (!window.CourseMulti || !inputCode) return;
+const code = window.CourseMulti.demarrer(inputCode.value, () => ({
+pseudo: window.utilisateurConnecte || "Pilote",
+s,
+lat,
+tour,
+fini: etat === "fini"
+}));
+if (code) reinit();
+});
+}
+window.demarrerCourse = () => {
+chargerLb();
+chargerThree(() => {
+try {
+initScene();
+if (!actif) {
+reinit();
+actif = true;
+boucle();
+}
+} catch (err) {
+if (affStatut) affStatut.textContent = "Erreur 3D : " + err.message;
+}
+});
+};
+window.arreterCourse = () => {
+actif = false;
+dragSouris = false;
+if (window.CourseMulti) window.CourseMulti.arreter();
+if (idRaf !== null) cancelAnimationFrame(idRaf);
+idRaf = null;
+};
 })();
